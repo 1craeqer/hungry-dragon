@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hungriger Drache</title>
+<meta name="claude:search" content="Hungriger Drache ist ein buntes Snake-Spiel fürs Handy: Ein chinesischer Drache frisst Döner, Ayran und Pizza auf einem farbigen Spielfeld und wird dabei länger. Man sammelt Münzen, öffnet Lucky Boxen für neue Skins, wählt Maps und Spielmodi und erledigt Aufgaben. Gesteuert wird per Wischen oder Pfeiltasten.">
+<meta name="description" content="Hungriger Drache – ein Snake-Spiel von Kian: Döner, Ayran, Pizza-Turbo, Lucky Boxen, viele Skins und Maps.">
+<meta name="theme-color" content="#6fa6ee">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drache">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Schriften: Lilita One und Nunito (SIL Open Font License), liegen im Ordner fonts */
+@font-face{font-family:'Lilita One';font-weight:400;font-display:swap;src:url(fonts/lilita-one.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:700 900;font-display:swap;src:url(fonts/nunito.woff2) format('woff2')}
+:root{--ink:#1d1b4c;--muted:#6b6a99;--line:#e6e4f3;--bw:2.5px;--sh:0 4px 0 var(--ink);--navh:74px;
+  --g1:#7af0a2;--g2:#40d471;--g3:#28b458;--p1:#f49ac5;--p2:#ed61a4;--y1:#f2de8d;--y2:#eabe3d;--gold:#ecc852;
+  --b1:#8cd1f2;--b2:#4491ea;--v1:#cbaff6;--v2:#905eed;--o1:#f2c98d;--o2:#ea993d;--red:#eb4f4f;
+  --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:800 15px/1.3 Nunito,system-ui,sans-serif;color:var(--ink);min-height:100vh;min-height:100dvh;overflow-x:hidden;
+  background:linear-gradient(165deg,#52c8ec 0%,#7b94f0 48%,#a66cef 100%) fixed;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-appearance:none;appearance:none;background:none;border:0;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.i{width:24px;height:24px;display:block;flex:none}
+img.i{object-fit:contain}
+img.i.fd{transform:scale(1.35)}
+.nw{white-space:nowrap}
+.list .mi{width:36px;display:grid;place-items:center;flex:none}
+
+/* ---------- Grundbausteine ---------- */
+.app{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:calc(var(--st) + 10px) 14px calc(var(--navh) + var(--sb) + 18px)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 5px;background:#fff;border:var(--bw) solid var(--ink);border-radius:999px;box-shadow:var(--sh)}
+.chip b{font:20px 'Lilita One',Nunito,sans-serif}
+.chip .i{width:28px;height:28px}
+.plus{width:22px;height:22px;border-radius:50%;background:var(--g2);border:2px solid var(--ink);color:#fff;display:grid;place-items:center;margin-left:2px}
+.plus .i{width:14px;height:14px}
+.ibtn{width:44px;height:44px;flex:none;border-radius:14px;border:var(--bw) solid var(--ink);box-shadow:var(--sh);background:linear-gradient(var(--y1),var(--y2));display:grid;place-items:center}
+.ibtn .i{width:26px;height:26px}
+.ibtn:active,.chip:active,.btn:active:not(:disabled),.fb:active,.modebtn:active,.item:active,.mopt:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border:var(--bw) solid var(--ink);border-radius:18px;
+  box-shadow:var(--sh),inset 0 -5px 0 rgba(0,0,0,.13);background:linear-gradient(var(--g1),var(--g2) 55%,var(--g3));color:#fff;font:21px 'Lilita One',Nunito,sans-serif;letter-spacing:.3px;
+  text-shadow:0 2px 0 rgba(29,27,76,.45)}
+.btn::before{content:"";position:absolute;left:10px;right:10px;top:4px;height:30%;border-radius:12px;background:rgba(255,255,255,.3);pointer-events:none}
+.btn .i{width:26px;height:26px}
+.btn.alt{background:#fff;color:var(--ink);text-shadow:none;box-shadow:var(--sh),inset 0 -4px 0 rgba(29,27,76,.08)}
+.btn.alt::before{display:none}
+.btn.sm{height:40px;width:auto;padding:0 14px;font-size:17px;border-radius:14px}
+.btn:disabled{background:#d9d8e8;color:#8f8eb3;text-shadow:none;box-shadow:0 3px 0 #a9a8c8;border-color:#a9a8c8}
+.btn:disabled::before{display:none}
+.btn:disabled .i{opacity:.55;filter:grayscale(1)}
+.card{position:relative;background:#fff;border:var(--bw) solid var(--ink);border-radius:22px;box-shadow:var(--sh);padding:12px 14px;margin-top:14px}
+.card h2{margin:0;font:20px 'Lilita One',Nunito,sans-serif;display:flex;align-items:center;gap:8px}
+.card h2 .i{width:26px;height:26px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.muted{color:var(--muted);font-size:13px}
+.rar{display:inline-block;color:#fff;font:900 10.5px Nunito,sans-serif;padding:2px 8px;border-radius:999px;border:2px solid var(--ink);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;text-shadow:0 1px 0 rgba(29,27,76,.35)}
+.badge{position:absolute;min-width:22px;height:22px;border-radius:11px;background:var(--red);border:2px solid var(--ink);color:#fff;font:900 12px/18px Nunito,sans-serif;text-align:center;padding:0 4px;font-style:normal;z-index:3}
+.bar{display:block;height:10px;border-radius:6px;border:2px solid var(--ink);background:#eceaf7;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:linear-gradient(var(--g1),var(--g2));border-radius:4px}
+.field{width:100%;height:46px;border:var(--bw) solid var(--ink);border-radius:14px;background:#f6f5fc;padding:0 14px;font-weight:900;font-size:16px;outline:none;-webkit-user-select:text;user-select:text}
+.field:focus{background:#fff;box-shadow:0 0 0 3px #b9a8f5}
+.seg{display:flex;background:#fff;border:var(--bw) solid var(--ink);border-radius:14px;padding:3px;gap:3px;box-shadow:var(--sh)}
+.seg button{flex:1;height:36px;border-radius:10px;font-weight:900;font-size:14px;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:linear-gradient(var(--v1),var(--v2));color:#fff;text-shadow:0 1px 0 rgba(29,27,76,.4);box-shadow:inset 0 0 0 2px var(--ink)}
+.ptitle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px}
+.ptitle h1{margin:0;font:30px 'Lilita One',Nunito,sans-serif;color:#fff;text-shadow:0 3px 0 var(--ink)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:2px dashed var(--line)}
+.list li:first-child{border-top:0}
+.list .mi .i{width:30px;height:30px}
+.list .mt{flex:1;min-width:0}
+.list .mt small{display:block;color:var(--muted);font-size:12.5px;font-weight:800}
+.list .mp{font:17px 'Lilita One',Nunito,sans-serif;white-space:nowrap}
+.list li.done .mt{color:var(--muted)}
+.cmsg{margin:8px 2px 0;font-size:13.5px}.cmsg:empty{display:none}
+.cmsg.ok{color:var(--g3)}.cmsg.err{color:#d23a3a}
+
+/* ---------- Start ---------- */
+#v-play{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:calc(100dvh - var(--navh) - var(--sb) - var(--st) - 28px)}
+.topbar{display:flex;align-items:center;gap:8px}
+.who{padding-right:14px;max-width:52%}
+.who canvas{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);flex:none;background:linear-gradient(var(--p1),var(--p2))}
+.who span{display:flex;flex-direction:column;line-height:1;min-width:0;text-align:left}
+.who b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{font:900 11px Nunito,sans-serif;color:var(--muted);margin-top:2px}
+.sp{flex:1}
+.logo{display:flex;flex-direction:column;align-items:center;margin-top:2px}
+.logo svg.lg{display:block;height:clamp(78px,15vh,124px);width:auto;max-width:100%}
+.logo svg.rb{display:block;height:30px;width:auto;margin-top:-10px}
+.hero{position:relative;flex:1;min-height:170px;max-height:340px}
+#heroCv{position:absolute;inset:0;width:100%;height:100%}
+.fb{position:absolute;width:56px;height:56px;border-radius:18px;border:var(--bw) solid var(--ink);box-shadow:var(--sh);display:grid;place-items:center;z-index:2}
+.fb::after{content:"";position:absolute;left:6px;right:6px;top:4px;height:12px;border-radius:9px;background:rgba(255,255,255,.35);pointer-events:none}
+.fb .i{width:32px;height:32px;position:relative;z-index:1}
+.fb canvas{width:38px;height:38px;border-radius:9px;border:2px solid var(--ink);position:relative;z-index:1}
+.fb>span:not([class]){position:absolute;bottom:-19px;left:50%;transform:translateX(-50%);font:14px 'Lilita One',Nunito,sans-serif;white-space:nowrap;color:#fff;text-shadow:0 2px 0 var(--ink),1px 0 var(--ink),-1px 0 var(--ink),0 -1px var(--ink)}
+.fb .badge{top:-9px;right:-9px}
+.fb .badge.t{background:var(--g2);font-size:11px}
+.fb.l{left:2px}.fb.r{right:2px}.fb.t1{top:6px}.fb.t2{top:96px}
+.plate{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:var(--bw) solid var(--ink);border-radius:999px;box-shadow:var(--sh);padding:4px 6px 4px 14px;white-space:nowrap;z-index:2}
+.plate b{font:17px 'Lilita One',Nunito,sans-serif}
+.modebtn{display:flex;align-items:center;gap:10px;width:100%;height:64px;background:#fff;border:var(--bw) solid var(--ink);border-radius:20px;box-shadow:var(--sh);padding:0 12px 0 8px;text-align:left}
+.mtile{width:46px;height:46px;border-radius:14px;border:2px solid var(--ink);display:grid;place-items:center;flex:none}
+.mtile .i{width:30px;height:30px}
+.modebtn .mt{flex:1;min-width:0;line-height:1.1}
+.modebtn small{display:block;font:900 10.5px Nunito,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.modebtn b{display:block;font:20px 'Lilita One',Nunito,sans-serif}
+.modebtn em{display:block;font-style:normal;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modebtn .chg{display:flex;align-items:center;gap:2px;font:900 13px Nunito,sans-serif;color:var(--v2)}
+.modebtn .chg .i{width:16px;height:16px}
+.play{height:70px;border-radius:22px;font-size:36px;letter-spacing:1px;box-shadow:0 5px 0 var(--ink),inset 0 -6px 0 rgba(0,0,0,.13)}
+.play .i{width:34px;height:34px}
+.play span:not([class]){text-shadow:2px 0 var(--ink),-2px 0 var(--ink),0 2px var(--ink),0 -2px var(--ink),1.5px 1.5px var(--ink),-1.5px 1.5px var(--ink),1.5px -1.5px var(--ink),-1.5px -1.5px var(--ink),0 3.5px var(--ink)}
+
+/* ---------- Leiste unten ---------- */
+.tabbar{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:460px;height:calc(var(--navh) + var(--sb));padding:6px 6px calc(var(--sb) + 6px);
+  display:flex;background:#fff;border:var(--bw) solid var(--ink);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:0 -3px 0 rgba(29,27,76,.12)}
+.tabbar button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:16px;color:#8f8eb3;font:900 11.5px Nunito,sans-serif}
+.tabbar .ti{width:46px;height:34px;border-radius:12px;display:grid;place-items:center;transition:transform .15s}
+.tabbar .i{width:28px;height:28px;opacity:.72;filter:saturate(.75)}
+.tabbar button[aria-selected="true"]{color:var(--ink)}
+.tabbar button[aria-selected="true"] .ti{background:var(--tc);box-shadow:inset 0 0 0 2px var(--ink);transform:translateY(-2px)}
+.tabbar button[aria-selected="true"] .i{opacity:1;filter:none}
+.tabbar .badge{top:0;right:calc(50% - 30px)}
+
+/* ---------- Spiel ---------- */
+.game{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;max-width:520px;margin:0 auto;padding:calc(var(--st) + 8px) 8px calc(var(--sb) + 8px)}
+body.ingame .game{display:flex}
+body.ingame .app,body.ingame .tabbar{display:none}
+.hud{display:flex;gap:6px;height:52px;flex:none}
+.hc{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0 8px 0 6px;border:var(--bw) solid var(--ink);border-radius:16px;box-shadow:var(--sh),inset 0 -4px 0 rgba(0,0,0,.12);background:linear-gradient(var(--c1),var(--c2))}
+.hc .e{width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:grid;place-items:center;flex:none}
+.hc .e .i{width:20px;height:20px}
+.hc div{display:flex;flex-direction:column;line-height:1;min-width:0}
+.hc b{font:24px 'Lilita One',Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 var(--ink),1.5px 0 var(--ink),-1.5px 0 var(--ink),0 -1.5px var(--ink)}
+.hc small{font:900 9.5px Nunito,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.5px;text-shadow:0 1px 0 rgba(29,27,76,.55)}
+.hc.big{flex:1.3}.hc.big b{font-size:28px}
+.hc.warn{--c1:#f49a9a!important;--c2:#eb4f4f!important;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{transform:scale(1.04)}}
+.pbtn{width:50px;height:50px;flex:none;border:var(--bw) solid var(--ink);border-radius:16px;box-shadow:var(--sh);background:linear-gradient(var(--p1),var(--p2));display:grid;place-items:center}
+.pbtn .i{width:24px;height:24px}
+#box{position:relative;flex:1;min-height:0;margin-top:9px;touch-action:none}
+#cv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block}
+.turbo{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:3px 12px 3px 6px;font:17px 'Lilita One',Nunito,sans-serif;z-index:3;box-shadow:0 3px 0 var(--ink)}
+.turbo .i{width:22px;height:22px}
+.ov{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(29,27,76,.38);border-radius:16px}
+.ovc{width:min(300px,88%);background:#fff;border:var(--bw) solid var(--ink);border-radius:24px;box-shadow:0 5px 0 var(--ink);padding:18px 16px 16px;text-align:center;display:flex;flex-direction:column;gap:10px}
+.ovc h2{margin:0;font:32px 'Lilita One',Nunito,sans-serif}
+.ovc .sc{font:64px/1 'Lilita One',Nunito,sans-serif;color:var(--o2);text-shadow:0 3px 0 var(--ink)}
+.ovc .scl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:-6px}
+.ovc .msg{margin:0;font-size:15px}
+.earn{display:flex;align-items:center;justify-content:center;gap:6px;font:22px 'Lilita One',Nunito,sans-serif;margin:-2px 0 2px}
+.earn .i{width:26px;height:26px}
+.earn.none{font:800 14px Nunito,sans-serif;color:var(--muted)}
+.ovc .hint{font-size:12.5px;color:var(--muted);margin:0}
+
+/* ---------- Lucky Boxen ---------- */
+.freebar{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.freebar>.i{width:40px;height:40px}
+.freebar b{font:18px 'Lilita One',Nunito,sans-serif;display:block}
+.dots{display:flex;gap:5px;margin-top:4px}
+.dots i{width:38px;height:11px;border-radius:6px;border:2px solid var(--ink);background:#eceaf7}
+.dots i.on{background:linear-gradient(var(--g1),var(--g2))}
+.freebar small{margin-left:auto;text-align:right;color:var(--muted);font-size:12.5px;line-height:1.2}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.bcard{position:relative;overflow:hidden;border:var(--bw) solid var(--ink);border-radius:22px;box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;padding:10px 10px 12px;min-height:232px}
+.bcard h3{margin:0;font:20px 'Lilita One',Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 var(--ink),1.5px 0 var(--ink),-1.5px 0 var(--ink),0 -1.5px var(--ink);position:relative;z-index:3}
+.bcard .art{position:relative;width:128px;height:128px;margin:4px 0 10px;z-index:2}
+.bcard .art svg{position:absolute;inset:0;width:100%;height:100%}
+.bcard .btn{margin-top:auto;height:46px;font-size:22px;z-index:3}
+.bcard .btn .i{width:24px;height:24px}
+.bcard.normal{background:linear-gradient(#8cd1f2,#4e8fe6)}
+/* Goldbox: Glanz, Lichtstrahlen und Funkeln */
+.bcard.gold{background:radial-gradient(circle at 50% 42%,#7a64d8 0,#4a3aa6 55%,#2e2768 100%);box-shadow:var(--sh),inset 0 0 0 3px #e9c55a}
+.bcard.gold .rays{position:absolute;left:50%;top:44%;width:300px;height:300px;margin:-150px 0 0 -150px;z-index:1;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,rgba(255,226,130,.26) 0 10deg,rgba(255,226,130,0) 10deg 30deg);
+  -webkit-mask:radial-gradient(circle,#000 0,#000 30%,transparent 68%);mask:radial-gradient(circle,#000 0,#000 30%,transparent 68%);animation:spin 14s linear infinite}
+.bcard.gold .glow{position:absolute;left:50%;top:44%;width:170px;height:170px;margin:-85px 0 0 -85px;border-radius:50%;background:radial-gradient(circle,rgba(255,231,150,.55),rgba(255,231,150,0) 70%);z-index:1;animation:breathe 2.4s ease-in-out infinite alternate}
+.bcard.gold .tw{position:absolute;z-index:3;width:16px;height:16px;animation:twinkle 1.8s ease-in-out infinite}
+.bcard.gold .tw svg{width:100%;height:100%;display:block}
+.bcard.gold .btn{background:linear-gradient(#f9e9a6,#ecc852 50%,#d9a52a);color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.bcard .btn.poor,.bcard.gold .btn.poor{background:#e4e3f0;color:#8f8eb3;text-shadow:none}
+.bcard .btn.poor::before{display:none}
+.bcard .btn.poor .i{opacity:.6;filter:grayscale(.8)}
+.shinebox .sweep{animation:sweep 2.8s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{from{opacity:.65;transform:scale(.92)}to{opacity:1;transform:scale(1.06)}}
+@keyframes sweep{0%{transform:translateX(-40px)}60%,100%{transform:translateX(185px)}}
+@keyframes twinkle{0%,100%{transform:scale(.3) rotate(0);opacity:.3}50%{transform:scale(1) rotate(45deg);opacity:1}}
+.odds{width:100%;border-collapse:collapse}
+.odds th{font:900 10.5px Nunito,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;text-align:center;padding:2px 0 4px}
+.odds th:first-child{text-align:left}
+.odds td{border-top:2px dashed var(--line);height:34px;text-align:center;font:18px 'Lilita One',Nunito,sans-serif}
+.odds td:first-child{text-align:left}
+.odds td.g{color:#c48a14}
+.odds td.code{font:900 12.5px Nunito,sans-serif;color:#b12b70}
+.note{margin:8px 0 0;font-size:12.5px;color:var(--muted);font-weight:800}
+.coderow{display:flex;gap:8px;margin-top:8px}
+.coderow .btn{width:auto;flex:none;padding:0 16px;height:46px;font-size:19px;border-radius:14px}
+
+/* ---------- Sammlung ---------- */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.item{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border:var(--bw) solid var(--ink);border-radius:18px;box-shadow:var(--sh);padding:8px 4px 8px;text-align:center;min-width:0}
+.item canvas{width:84px;height:84px;border-radius:12px;border:2px solid var(--ink)}
+.item .nm{font:14px/1.1 'Lilita One',Nunito,sans-serif;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .rar{font-size:9px;padding:1px 6px}
+.item .st{display:flex;align-items:center;gap:3px;font:900 11px Nunito,sans-serif;color:var(--muted);white-space:nowrap}
+.item .st .i{width:15px;height:15px}
+.item .lk .i{position:absolute;top:36px;left:50%;transform:translateX(-50%);width:30px;height:30px}
+.item.active{background:#e9fbe9;box-shadow:0 4px 0 var(--g3),inset 0 0 0 3px var(--g2)}
+.item.active .st{color:var(--g3)}
+.item.locked .nm{color:var(--muted)}
+
+/* ---------- Aufgaben & Profil ---------- */
+.rw{display:flex;align-items:center;gap:10px}
+.rw>.i{width:40px;height:40px}
+.rw .tx{flex:1;min-width:0}
+.rw .tx b{display:block;font:18px 'Lilita One',Nunito,sans-serif}
+.rw .tx small{display:block;color:var(--muted);font-size:12.5px}
+.rw .tx small .i,.list small .i{width:15px;height:15px;display:inline-block;vertical-align:-3px}
+.rw .btn{width:auto;flex:none}
+.cardfoot{margin-top:10px}
+.mehead{display:flex;align-items:center;gap:12px}
+.mehead canvas{width:64px;height:64px;border-radius:50%;border:var(--bw) solid var(--ink);flex:none;background:linear-gradient(var(--p1),var(--p2))}
+.mehead b{display:block;font:18px 'Lilita One',Nunito,sans-serif;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:#f6f5fc;border:2px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile .i{width:26px;height:26px}
+.tile b{font:19px 'Lilita One',Nunito,sans-serif}
+.tile small{font-size:11px;color:var(--muted);line-height:1.1}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:2px dashed var(--line)}
+.ch+.set{border-top:0}
+.set>span{display:flex;align-items:center;gap:8px}
+.set small{display:block;color:var(--muted);font-size:12px}
+.switch{position:relative;width:54px;height:32px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
+.switch span{position:absolute;inset:0;border-radius:16px;background:#d9d8e8;border:2px solid var(--ink);transition:.2s}
+.switch span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--ink);transition:.2s}
+.switch input:checked+span{background:var(--g2)}
+.switch input:checked+span::after{transform:translateX(22px)}
+.ok{color:var(--g3)}
+.foot{text-align:center;color:#fff;font-size:12.5px;margin:18px 0 0;text-shadow:0 1px 0 rgba(29,27,76,.5)}
+
+/* ---------- Fenster ---------- */
+.modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(29,27,76,.55);padding:12px 12px calc(var(--sb) + 12px)}
+.sheet{width:100%;max-width:440px;max-height:calc(100dvh - var(--st) - 30px);overflow:auto;background:#fff;border:var(--bw) solid var(--ink);border-radius:26px;box-shadow:0 5px 0 var(--ink);padding:16px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{margin:0 0 10px;font:24px 'Lilita One',Nunito,sans-serif;display:flex;align-items:center;gap:8px}
+.sheet h3 .i{width:30px;height:30px}
+.sheet .x{margin-left:auto;width:36px;height:36px;border-radius:12px;border:2px solid var(--ink);display:grid;place-items:center;background:#f6f5fc}
+.sheet .x .i{width:18px;height:18px}
+.sheet .btn+.btn{margin-top:10px}
+.mlist{display:flex;flex-direction:column;gap:10px}
+.mopt{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px 8px 8px;border:var(--bw) solid var(--ink);border-radius:18px;box-shadow:var(--sh);background:#fff}
+.mopt .mt{flex:1;min-width:0}
+.mopt b{display:block;font:19px 'Lilita One',Nunito,sans-serif}
+.mopt small{display:block;color:var(--muted);font-size:12.5px}
+.mopt .rec{display:flex;align-items:center;gap:4px;font:18px 'Lilita One',Nunito,sans-serif}
+.mopt .rec .i{width:20px;height:20px}
+.mopt[aria-pressed="true"]{background:#e9fbe9;box-shadow:0 4px 0 var(--g3),inset 0 0 0 3px var(--g2)}
+.lbtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.lbtabs button{height:36px;border-radius:12px;border:2px solid var(--ink);font-weight:900;font-size:12px;white-space:nowrap;padding:0 4px;background:#f6f5fc;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.lbtabs button[aria-pressed="true"]{background:linear-gradient(var(--y1),var(--y2));color:var(--ink)}
+.lb{list-style:none;margin:0;padding:0}
+.lb li{display:flex;align-items:center;gap:10px;height:44px;border-top:2px dashed var(--line);padding:0 4px}
+.lb li:first-child{border-top:0}
+.lb .rk{width:30px;display:grid;place-items:center;font:17px 'Lilita One',Nunito,sans-serif;color:var(--muted)}
+.lb .rk .i{width:28px;height:28px}
+.lb .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb b{font:20px 'Lilita One',Nunito,sans-serif}
+.lb li.me{background:#fff7d6;border-radius:12px}
+.lb li.empty{justify-content:center;color:var(--muted);height:60px}
+.rv{position:relative;width:100%;max-width:360px;margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
+.rv .stage{position:relative;width:260px;height:260px;display:grid;place-items:center}
+.rv .rays{position:absolute;inset:-40px;background:repeating-conic-gradient(from 0deg,var(--rcA) 0 12deg,transparent 12deg 30deg);border-radius:50%;
+  -webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);opacity:0;transition:opacity .3s;animation:spin 12s linear infinite}
+.rv #rvBox{position:absolute;width:170px;height:170px}
+.rv #rvBox svg{width:100%;height:100%}
+.rv .skin{position:absolute;opacity:0;transform:scale(.4);transition:.35s cubic-bezier(.2,1.6,.4,1)}
+.rv .skin canvas{width:200px;height:200px;border-radius:24px;border:var(--bw) solid var(--ink);box-shadow:0 5px 0 var(--ink)}
+.rv .info{opacity:0;transition:opacity .3s .15s;width:100%;display:flex;flex-direction:column;align-items:center;gap:6px}
+.rv .info .rar{font-size:13px;padding:3px 12px}
+.rv .nm{font:30px 'Lilita One',Nunito,sans-serif;text-shadow:0 3px 0 var(--ink)}
+.rv .dup{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:4px}
+.rv .dup .i{width:20px;height:20px}
+.rv .btn{max-width:260px}
+.rv .btn+.btn{margin-top:4px}
+#reveal{align-items:center;background:rgba(29,27,76,.88)}
+#reveal.shaking #rvBox{animation:shake .45s infinite}
+#reveal.open #rvBox{opacity:0;transform:scale(1.4);transition:.3s}
+#reveal.open .skin{opacity:1;transform:none}
+#reveal.open .rays,#reveal.open .info{opacity:1}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.03)}75%{transform:rotate(7deg) scale(1.03)}}
+#sheet canvas{display:block;width:150px;height:150px;margin:0 auto 10px;border-radius:16px;border:var(--bw) solid var(--ink)}
+#sheet .shr{display:flex;justify-content:center;margin-bottom:12px}
+
+/* ---------- Meldungen ---------- */
+#toasts{position:fixed;z-index:80;top:calc(var(--st) + 8px);left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 20px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;background:#fff;border:var(--bw) solid var(--ink);border-radius:18px;box-shadow:var(--sh);padding:8px 14px 8px 10px;opacity:0;transform:translateY(-12px);transition:.25s}
+.toast.in{opacity:1;transform:none}
+.toast .i{width:32px;height:32px}
+.toast b{display:block;font:16px 'Lilita One',Nunito,sans-serif}
+.toast small{display:block;color:var(--muted);font-size:12.5px}
+.ingame #toasts{top:calc(var(--st) + 72px);width:auto;max-width:calc(100% - 20px)}
+.ingame .toast{padding:4px 12px 4px 8px;border-radius:14px}
+.ingame .toast .i{width:24px;height:24px}
+.ingame .toast b{font-size:14px}
+.ingame .toast small{display:none}
+.bump{animation:bump .4s}
+@keyframes bump{40%{transform:scale(1.12)}}
+@media (max-height:690px){.logo svg.lg{height:70px}.logo svg.rb{height:26px;margin-top:-8px}.hero{min-height:150px}.fb{width:50px;height:50px}.fb .i{width:28px;height:28px}.fb.t2{top:84px}.modebtn{height:58px}.play{height:62px;font-size:32px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="toasts" aria-live="polite"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="lgY" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5eda4"/><stop offset=".55" stop-color="#ecc852"/><stop offset="1" stop-color="#e99e35"/></linearGradient>
+  <linearGradient id="lgR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#edb059"/><stop offset=".5" stop-color="#ea7343"/><stop offset="1" stop-color="#ea4362"/></linearGradient>
+</defs></svg>
+
+<div class="app">
+  <!-- Start -->
+  <section class="view" id="v-play">
+    <header class="topbar">
+      <button class="chip who" id="whoBtn" type="button" aria-label="Profil"><canvas id="avaCv"></canvas><span><b id="whoName">Spieler</b><small id="whoBest">Rekord 0</small></span></button>
+      <span class="sp"></span>
+      <button class="chip" id="coinsBtn" type="button" aria-label="Münzen, zu den Lucky Boxen"><span class="ic-coin"></span><b class="cv">0</b><span class="plus"><span class="ic-plus"></span></span></button>
+      <button class="ibtn" id="sndBtn" type="button"></button>
+    </header>
+    <div class="logo" aria-label="Hungriger Drache von Kian" role="img">
+      <svg class="lg" viewBox="0 0 370 150" aria-hidden="true"><g font-family="Lilita One,Nunito,sans-serif" text-anchor="middle" stroke-linejoin="round" transform="rotate(-3 185 75)">
+        <text x="185" y="62" font-size="52" fill="#1d1b4c" stroke="#1d1b4c" stroke-width="11" transform="translate(0 5)">HUNGRIGER</text>
+        <text x="185" y="62" font-size="52" fill="url(#lgY)" stroke="#1d1b4c" stroke-width="9" paint-order="stroke">HUNGRIGER</text>
+        <text x="185" y="128" font-size="74" fill="#1d1b4c" stroke="#1d1b4c" stroke-width="12" transform="translate(0 6)">DRACHE</text>
+        <text x="185" y="128" font-size="74" fill="url(#lgR)" stroke="#1d1b4c" stroke-width="10" paint-order="stroke">DRACHE</text>
+        <text x="185" y="128" font-size="74" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2" transform="translate(-1.5 -2)">DRACHE</text></g></svg>
+      <svg class="rb" viewBox="0 0 150 40" aria-hidden="true">
+        <path d="M4 10h20v24H4l7-12z" fill="#b12b70" stroke="#1d1b4c" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M146 10h-20v24h20l-7-12z" fill="#b12b70" stroke="#1d1b4c" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="18" y="4" width="114" height="28" rx="6" fill="#ed61a4" stroke="#1d1b4c" stroke-width="3"/>
+        <text x="75" y="26" text-anchor="middle" font-family="Lilita One,Nunito,sans-serif" font-size="20" fill="#fff" stroke="#1d1b4c" stroke-width="5" paint-order="stroke" stroke-linejoin="round">von Kian</text></svg>
+    </div>
+    <div class="hero">
+      <canvas id="heroCv" aria-hidden="true"></canvas>
+      <button class="fb l t1" id="fbGift" type="button" style="background:linear-gradient(var(--p1),var(--p2))" aria-label="Gratis-Belohnungen"><span class="ic-gift"></span><span>Gratis</span><i class="badge" id="bGift" hidden></i></button>
+      <button class="fb l t2" id="fbBonus" type="button" style="background:linear-gradient(var(--v1),var(--v2))" aria-label="Zeitbonus"><span class="ic-clock"></span><span>Bonus</span><i class="badge t" id="bBonus" hidden></i></button>
+      <button class="fb r t1" id="fbTop" type="button" style="background:linear-gradient(var(--y1),var(--y2))" aria-label="Bestenliste"><span class="ic-trophy"></span><span>Top 10</span></button>
+      <button class="fb r t2" id="fbMap" type="button" style="background:linear-gradient(var(--b1),var(--b2))" aria-label="Map wählen"><canvas id="mapCv"></canvas><span>Map</span></button>
+      <div class="plate"><b id="heroName"></b><span class="rar" id="heroRar"></span></div>
+    </div>
+    <button class="modebtn" id="modeBtn" type="button" aria-label="Spielmodus ändern"><span class="mtile" id="modeIc"></span><span class="mt"><small>Modus</small><b id="modeName"></b><em id="modeDesc"></em></span><span class="chg">Ändern<span class="ic-chev"></span></span></button>
+    <button class="btn play" id="go" type="button"><span class="ic-play"></span><span>SPIELEN!</span></button>
+  </section>
+
+  <!-- Lucky Boxen -->
+  <section class="view" id="v-boxes" hidden>
+    <div class="ptitle"><h1>Lucky Boxen</h1><span class="chip"><span class="ic-coin"></span><b class="cv">0</b></span></div>
+    <div class="card freebar" id="freebar"></div>
+    <div class="boxes" id="boxGrid"></div>
+    <div class="card"><h2><span class="ic-key"></span>Code einlösen</h2>
+      <div class="coderow"><input class="field" id="code" placeholder="Code eingeben" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Code"><button class="btn" id="codeBtn" type="button">Einlösen</button></div>
+      <p class="cmsg" id="codeMsg" aria-live="polite"></p></div>
+    <div class="card"><div class="ch"><h2><span class="ic-info"></span>Chancen</h2><span class="muted">nur Skins</span></div>
+      <table class="odds" id="odds"></table>
+      <p class="note">Doppelte Skins gibt es als Münzen zurück. Maps kaufst du in der Sammlung.</p></div>
+  </section>
+
+  <!-- Sammlung -->
+  <section class="view" id="v-coll" hidden>
+    <div class="ptitle"><h1>Sammlung</h1><span class="chip"><span class="ic-coin"></span><b class="cv">0</b></span></div>
+    <div class="seg" id="collSeg" style="margin-top:8px"><button type="button" data-k="skins" id="segSkins">Skins</button><button type="button" data-k="maps" id="segMaps">Maps</button></div>
+    <p class="note" id="collHint" style="color:#fff;text-shadow:0 1px 0 rgba(29,27,76,.5);margin:10px 4px 0"></p>
+    <div class="grid" id="collGrid"></div>
+  </section>
+
+  <!-- Aufgaben -->
+  <section class="view" id="v-tasks" hidden>
+    <div class="ptitle"><h1>Aufgaben</h1><span class="chip"><span class="ic-coin"></span><b class="cv">0</b></span></div>
+    <div class="card"><div class="rw"><span class="ic-calendar"></span><div class="tx"><b>Tägliche Belohnung</b><small id="dlTxt"></small></div><button class="btn sm" id="dlBtn" type="button">Abholen</button></div></div>
+    <div class="card"><div class="rw"><span class="ic-clock"></span><div class="tx"><b id="tbTitle">Zeitbonus</b><small id="tbLeft"></small><span class="bar"><i id="tbBar"></i></span></div><button class="btn sm" id="tbBtn" type="button">Abholen</button></div></div>
+    <div class="card">
+      <div class="ch"><h2><span class="ic-tasks"></span>Heute</h2><span class="muted" id="misCount"></span></div>
+      <ul class="list" id="misList"></ul>
+      <div class="cardfoot"><button class="btn" id="misBtn" type="button"></button></div>
+    </div>
+    <div class="card">
+      <div class="ch"><h2><span class="ic-medal"></span>Erfolge</h2><span class="muted" id="achCount"></span></div>
+      <ul class="list" id="achList"></ul>
+    </div>
+  </section>
+
+  <!-- Profil -->
+  <section class="view" id="v-me" hidden>
+    <div class="ptitle"><h1>Profil</h1><span class="chip"><span class="ic-coin"></span><b class="cv">0</b></span></div>
+    <div class="card"><div class="mehead"><canvas id="meAva"></canvas><div style="flex:1;min-width:0"><b>Dein Name</b>
+      <input class="field" id="meName" maxlength="12" placeholder="Dein Name" autocomplete="nickname" aria-label="Dein Name"></div></div>
+      <p class="note">Dieses Gerät ist dein Login, du brauchst kein Konto. Dein Fortschritt bleibt hier gespeichert.</p></div>
+    <div class="card"><div class="ch"><h2><span class="ic-star"></span>Statistik</h2></div><div class="stats" id="stats"></div></div>
+    <div class="card"><div class="ch"><h2><span class="ic-trophy"></span>Rekorde</h2></div><ul class="list" id="records"></ul></div>
+    <div class="card"><div class="ch"><h2>Einstellungen</h2></div>
+      <div class="set"><span><span class="ic-snd1"></span>Sound</span><label class="switch"><input type="checkbox" id="sndSw" aria-label="Sound"><span></span></label></div>
+      <div class="set"><span><span class="ic-phone"></span><span>Als App installieren<small>Mit Döner-Symbol auf dem Startbildschirm</small></span></span><button class="btn sm alt" id="installBtn" type="button">So geht’s</button></div>
+      <div class="set"><span><span class="ic-globe"></span>Online-Bestenliste</span><span id="onlineSt"></span></div>
+    </div>
+    <p class="foot">Hungriger Drache · von Kian · Version 2</p>
+  </section>
+</div>
+
+<!-- Spiel -->
+<div class="game" id="gameView">
+  <div class="hud">
+    <div class="hc big" style="--c1:var(--y1);--c2:var(--y2)"><span class="e"><span class="ic-star"></span></span><div><b id="sc">0</b><small>Punkte</small></div></div>
+    <div class="hc" style="--c1:var(--v1);--c2:var(--v2)"><span class="e"><span class="ic-trophy"></span></span><div><b id="hi">0</b><small>Rekord</small></div></div>
+    <div class="hc" id="thirdBox" style="--c1:var(--b1);--c2:var(--b2)"><span class="e" id="thirdIc"></span><div><b id="third">4</b><small id="thirdL">Länge</small></div></div>
+    <button class="pbtn" id="pauseBtn" type="button" aria-label="Pause"><span class="ic-pause"></span></button>
+  </div>
+  <div id="box">
+    <canvas id="cv" role="img" aria-label="Spielfeld"></canvas>
+    <div class="turbo" id="turbo" hidden><span class="ic-bolt"></span>Turbo <span id="turboT"></span></div>
+    <div class="ov" id="ovPause" hidden><div class="ovc">
+      <h2>Pause</h2><p class="hint">Leertaste oder „Weiter“</p>
+      <button class="btn" id="resume" type="button"><span class="ic-play"></span>Weiter</button>
+      <button class="btn alt" id="quit" type="button">Aufgeben</button>
+    </div></div>
+    <div class="ov" id="ovOver" hidden><div class="ovc">
+      <h2 id="ovTitle">Vorbei!</h2>
+      <div class="sc" id="final">0</div><div class="scl">Punkte</div>
+      <p class="msg" id="msg"></p><div class="earn" id="earn"></div>
+      <button class="btn" id="again" type="button"><span class="ic-play"></span>Nochmal</button>
+      <button class="btn alt" id="menu" type="button">Menü</button>
+    </div></div>
+  </div>
+</div>
+
+<nav class="tabbar" role="tablist" aria-label="Bereiche">
+  <button type="button" role="tab" data-tab="play" style="--tc:#d9f8e2"><span class="ti"><span class="ic-dragon"></span></span><span>Spielen</span></button>
+  <button type="button" role="tab" data-tab="boxes" style="--tc:#fde0e6"><span class="ti"><span class="ic-gift"></span></span><span>Boxen</span><i class="badge" id="bBoxes" hidden></i></button>
+  <button type="button" role="tab" data-tab="coll" style="--tc:#ece2fb"><span class="ti"><span class="ic-cards"></span></span><span>Sammlung</span></button>
+  <button type="button" role="tab" data-tab="tasks" style="--tc:#dcecfb"><span class="ti"><span class="ic-tasks"></span></span><span>Aufgaben</span><i class="badge" id="bTasks" hidden></i></button>
+  <button type="button" role="tab" data-tab="me" style="--tc:#fbe0ee"><span class="ti"><span class="ic-me"></span></span><span>Profil</span></button>
+</nav>
+
+<div class="modal" id="reveal" hidden role="dialog" aria-modal="true" aria-label="Box öffnen">
+  <div class="rv">
+    <div class="stage"><div class="rays"></div><div id="rvBox"></div><div class="skin"><canvas id="rvCv"></canvas></div></div>
+    <div class="info">
+      <span class="rar" id="rvRar"></span>
+      <div class="nm" id="rvName"></div>
+      <p class="dup" id="rvDup"></p>
+      <button class="btn" id="rvEquip" type="button">Ausrüsten</button>
+      <button class="btn alt" id="rvOk" type="button">Weiter</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="sheet" style="text-align:center">
+    <canvas id="shCv"></canvas>
+    <h3 id="shT" style="justify-content:center"></h3><div class="shr"><span class="rar" id="shR"></span></div>
+    <button class="btn" id="shOk" type="button"></button>
+    <button class="btn alt" id="shNo" type="button">Abbrechen</button>
+  </div>
+</div>
+<div class="modal" id="modeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="msT">
+  <div class="sheet"><h3 id="msT">Modus wählen<button class="x" type="button" data-close aria-label="Schließen"><span class="ic-close"></span></button></h3><div class="mlist" id="modeList"></div></div>
+</div>
+<div class="modal" id="lbSheet" hidden role="dialog" aria-modal="true" aria-labelledby="lbT">
+  <div class="sheet"><h3 id="lbT"><span class="ic-trophy"></span>Top 10<button class="x" type="button" data-close aria-label="Schließen"><span class="ic-close"></span></button></h3>
+    <div class="lbtabs" id="lbModes"></div>
+    <div class="seg" id="lbSeg" hidden style="margin-bottom:10px;box-shadow:none"><button type="button" data-src="local">Dieses Gerät</button><button type="button" data-src="online">Online</button></div>
+    <ol class="lb" id="lb"></ol></div>
+</div>
+<div class="modal" id="nameSheet" hidden role="dialog" aria-modal="true" aria-labelledby="nmT">
+  <div class="sheet"><h3 id="nmT">Wie heißt du?</h3>
+    <p class="note" style="margin:0 0 10px">Dein Name steht in der Bestenliste. Du kannst ihn später im Profil ändern.</p>
+    <input class="field" id="name" maxlength="12" placeholder="Dein Name" autocomplete="nickname" enterkeyhint="go" aria-label="Dein Name">
+    <button class="btn" id="nameOk" type="button" style="margin-top:12px"><span class="ic-play"></span>Los geht’s</button>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

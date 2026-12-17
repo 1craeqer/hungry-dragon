@@ -1,0 +1,17 @@
+{
+  "name": "Hungriger Drache",
+  "short_name": "Drache",
+  "description": "Snake-Spiel von Kian mit Döner, Ayran, Pizza-Turbo und Lucky Boxen",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#7b94f0",
+  "theme_color": "#52c8ec",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
