@@ -80,6 +80,10 @@ const SFX=(()=>{let ac=null,out=null,nb=null;
     reveal:o=>{noise(.5,{v:.12,f:2500,q:.5,type:'highpass'});const f=[523,659,784,1047,1319,1568];for(let i=0;i<=Math.min(5,o+2);i++)tone(f[i],.22,{v:.11,delay:.05+i*.08})},
     ach:()=>[784,988,1175,1568].forEach((f,i)=>tone(f,.15,{v:.09,delay:i*.07})),
     oink:()=>{grunt(0,210);grunt(.17,180)},
+    shield:()=>{tone(880,.12,{type:'sine',v:.12,to:440});tone(1320,.18,{type:'triangle',v:.08,delay:.05})},
+    power:()=>{tone(660,.08,{v:.12});tone(880,.08,{v:.12,delay:.07});tone(1320,.14,{v:.12,delay:.14})},
+    warn:()=>{tone(420,.12,{type:'square',v:.06});tone(420,.12,{type:'square',v:.06,delay:.18})},
+    steal:()=>{tone(700,.15,{type:'sawtooth',v:.06,to:350})},
     crunch:()=>{noise(.07,{v:.2,f:2600,q:.8});noise(.06,{v:.16,f:1800,q:.9,delay:.08});noise(.08,{v:.14,f:3200,q:.7,delay:.15})},
     chirp:()=>{tone(2300,.07,{type:'sine',v:.09,to:3200});tone(2500,.08,{type:'sine',v:.08,to:3400,delay:.1})}}})();
 
@@ -166,7 +170,7 @@ HOOK.hud=()=>{setT('sc',G.score);setT('hi',Math.max(P.best[G.mode]||0,G.score));
   if(tm){const s=Math.ceil(G.tLeft);setT('thirdL','Zeit');setT('third',Math.floor(s/60)+':'+pad(s%60));$('thirdBox').classList.toggle('warn',G.state==='play'&&s<=10)}
   else{setT('thirdL','Länge');setT('third',G.snake.length);$('thirdBox').classList.remove('warn')}
   const tb=G.boost>0&&G.state==='play';$('turbo').hidden=!tb;if(tb)setT('turboT',G.boost.toFixed(1)+' s')};
-HOOK.eat=k=>{const s=P.stats;if(k==='chili')s.jalapeno++;else{s.food++;s[k]=(s[k]||0)+1;mEv(k,1)}checkAch()};
+HOOK.eat=k=>{const s=P.stats;if(k==='chili')s.jalapeno++;else if(k==='rival'||k==='power'){s[k+'s']=(s[k+'s']||0)+1;mEv(k,1)}else{s.food++;s[k]=(s[k]||0)+1;mEv(k,1)}checkAch()};
 HOOK.tick=dt=>{P.stats.secs+=dt};
 HOOK.pause=on=>{$('ovPause').hidden=!on;if(on)setTimeout(()=>$('resume').focus({preventScroll:true}),30)};
 HOOK.over=finishRound;
@@ -187,7 +191,7 @@ function finishRound(){const sc=G.score,m=G.mode,r=G.round,s=P.stats;
   save();
   mEv('round');if(m==='wrap')mEv('round_wrap');mEv('score',sc);if(m==='chess')mEv('score_chess',sc);if(m==='time')mEv('score_time',sc);if(!r.chili)mEv('clean',sc);mEv('length',r.len);if(sc)mEv('coins',sc);
   checkAch();if(sc>0)submitOnline(m,sc);
-  $('ovTitle').textContent={time:'Zeit um!',piece:'Schachmatt!',quit:'Aufgegeben'}[G.cause]||'Vorbei!';
+  $('ovTitle').textContent={time:'Zeit um!',piece:'Schachmatt!',quit:'Aufgegeben',hot:'Zu wenig Schärfe!',rival:'Vom Rivalen erwischt!',wasp:'Gestochen!'}[G.cause]||'Vorbei!';
   $('final').textContent=sc;
   $('msg').textContent=nb&&sc>0?'Neuer Rekord!':rank===1?'Platz 1 auf diesem Gerät!':rank?`Platz ${rank} auf diesem Gerät`:sc>0?'Knapp! Versuch es nochmal.':'Iss mehr Döner!';
   const e=$('earn');e.className='earn'+(sc>0?'':' none');e.innerHTML=sc>0?`+${sc} ${coinI()}`:'Diesmal keine Münzen';
