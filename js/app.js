@@ -170,7 +170,7 @@ HOOK.hud=()=>{setT('sc',G.score);setT('hi',Math.max(P.best[G.mode]||0,G.score));
   if(tm){const s=Math.ceil(G.tLeft);setT('thirdL','Zeit');setT('third',Math.floor(s/60)+':'+pad(s%60));$('thirdBox').classList.toggle('warn',G.state==='play'&&s<=10)}
   else{setT('thirdL','Länge');setT('third',G.snake.length);$('thirdBox').classList.remove('warn')}
   const tb=G.boost>0&&G.state==='play';$('turbo').hidden=!tb;if(tb)setT('turboT',G.boost.toFixed(1)+' s')};
-HOOK.eat=k=>{const s=P.stats;if(k==='chili')s.jalapeno++;else if(k==='rival'||k==='power'){s[k+'s']=(s[k+'s']||0)+1;mEv(k,1)}else{s.food++;s[k]=(s[k]||0)+1;mEv(k,1)}checkAch()};
+HOOK.eat=k=>{const s=P.stats;if(k==='chili')s.jalapeno++;else if(k==='rival'||k==='power'||k==='challenge'){s[k+'s']=(s[k+'s']||0)+1;mEv(k,1);if(k==='challenge')addCoins(20)}else{s.food++;s[k]=(s[k]||0)+1;mEv(k,1)}checkAch()};
 HOOK.tick=dt=>{P.stats.secs+=dt};
 HOOK.pause=on=>{$('ovPause').hidden=!on;if(on)setTimeout(()=>$('resume').focus({preventScroll:true}),30)};
 HOOK.over=finishRound;
@@ -191,7 +191,7 @@ function finishRound(){const sc=G.score,m=G.mode,r=G.round,s=P.stats;
   save();
   mEv('round');if(m==='wrap')mEv('round_wrap');mEv('score',sc);if(m==='chess')mEv('score_chess',sc);if(m==='time')mEv('score_time',sc);if(!r.chili)mEv('clean',sc);mEv('length',r.len);if(sc)mEv('coins',sc);
   checkAch();if(sc>0)submitOnline(m,sc);
-  $('ovTitle').textContent={time:'Zeit um!',piece:'Schachmatt!',quit:'Aufgegeben',hot:'Zu wenig Schärfe!',rival:'Vom Rivalen erwischt!',wasp:'Gestochen!'}[G.cause]||'Vorbei!';
+  $('ovTitle').textContent={time:'Zeit um!',piece:'Schachmatt!',quit:'Aufgegeben',hot:'Zu wenig Schärfe!',hunger:'Verhungert!',challenge:'Challenge verloren!',rival:'Vom Rivalen erwischt!',wasp:'Gestochen!'}[G.cause]||'Vorbei!';
   $('final').textContent=sc;
   $('msg').textContent=nb&&sc>0?'Neuer Rekord!':rank===1?'Platz 1 auf diesem Gerät!':rank?`Platz ${rank} auf diesem Gerät`:sc>0?'Knapp! Versuch es nochmal.':'Iss mehr Döner!';
   const e=$('earn');e.className='earn'+(sc>0?'':' none');e.innerHTML=sc>0?`+${sc} ${coinI()}`:'Diesmal keine Münzen';
@@ -288,14 +288,14 @@ function renderColl(){const sk=collKind==='skins',list=sk?SKINS:MAPS,g=$('collGr
   g.innerHTML='';
   for(const it of list){const s=itemState(it,sk),b=document.createElement('button');b.type='button';
     b.className='item'+(s.has?'':' locked')+(s.on?' active':'');b.dataset.id=it.id;
-    b.innerHTML=`<canvas></canvas>${s.has?'':`<span class="lk">${ic('lock')}</span>`}<span class="nm">${esc(it.n)}</span><span class="rar" style="background:${RAR[it.r].g}">${RAR[it.r].n}</span><span class="st">${s.st}</span>`;
-    b.setAttribute('aria-label',`${it.n}, ${RAR[it.r].n}, ${s.has?(s.on?'aktiv':'freigeschaltet'):'gesperrt'}`);g.append(b);
+    b.innerHTML=`<canvas></canvas>${s.has?'':`<span class="lk">${ic('lock')}</span>`}<span class="nm">${s.has?esc(it.n):'???'}</span><span class="rar" style="background:${RAR[it.r].g}">${RAR[it.r].n}</span><span class="st">${s.st}</span>`;
+    b.setAttribute('aria-label',`${s.has?it.n:'Unbekannt'}, ${RAR[it.r].n}, ${s.has?(s.on?'aktiv':'freigeschaltet'):'gesperrt'}`);g.append(b);
     const c=b.querySelector('canvas');sk?skinPreview(c,it,!s.has,84):mapPreview(c,it,!s.has,84)}}
 function markColl(){const sk=collKind==='skins';for(const b of $('collGrid').children){const it=sk?skinById(b.dataset.id):mapById(b.dataset.id),s=itemState(it,sk);
   b.classList.toggle('active',s.on);b.querySelector('.st').innerHTML=s.st}}
 let buyMap=null;
-function openBuy(m){buyMap=m;const pr=MAP_PRICE[m.r],miss=pr-P.coins;openModal('sheet');mapPreview($('shCv'),m,false,150);
-  $('shT').textContent=m.n;rarChip($('shR'),m.r);
+function openBuy(m){buyMap=m;const pr=MAP_PRICE[m.r],miss=pr-P.coins;openModal('sheet');mapPreview($('shCv'),m,true,150);
+  $('shT').textContent='???';rarChip($('shR'),m.r);
   $('shOk').innerHTML=miss>0?`Dir fehlen ${miss} ${coinI()}`:`Kaufen für ${pr} ${coinI()}`;$('shOk').disabled=miss>0;setTimeout(()=>$('shNo').focus({preventScroll:true}),40)}
 function closeSheet(){closeModal('sheet');buyMap=null}
 

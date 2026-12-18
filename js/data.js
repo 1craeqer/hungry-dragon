@@ -103,6 +103,7 @@ const MISSIONS=[
  {id:'box',t:'Öffne eine Lucky Box',ev:'box',n:[1]},
  {id:'rival',t:'Besiege {n} Rivalen',ev:'rival',n:[1,2]},
  {id:'power',t:'Sammle {n} Power-Ups',ev:'power',n:[3,5]},
+ {id:'chall',t:'Schaffe {n} Scharf-Challenges',ev:'challenge',n:[1,2]},
  {id:'coins',t:'Verdiene {n} Münzen',ev:'coins',n:[40,60]}];
 
 // Erfolge: jeder bringt 25 Münzen
@@ -121,6 +122,7 @@ const ACH=[
  {id:'legend',i:'sparkle',n:'Glückspilz',d:'Zieh einen legendären Skin',k:'legendaries',v:1},
  {id:'maps8',i:'map',n:'Weltenbummler',d:'Besitze 8 Maps',k:'maps',v:8},
  {id:'rival5',i:'trophy',n:'Rivalen-Jäger',d:'Besiege 5 Rivalen',k:'rivals',v:5},
+ {id:'chall5',i:'f-chili',n:'Feuerprobe',d:'Schaffe 5 Scharf-Challenges',k:'challenges',v:5},
  {id:'power20',i:'bolt',n:'Power-Sammler',d:'Sammle 20 Power-Ups',k:'powers',v:20},
  {id:'code',i:'key',n:'Code-Knacker',d:'Löse einen Code ein',k:'codes',v:1},
  {id:'streak7',i:'flame',n:'Treue Seele',d:'7 Tage in Folge da',k:'streak',v:7}];

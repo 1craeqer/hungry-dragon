@@ -6,8 +6,9 @@ ctx=cv.getContext('2d');dpr=Math.min(devicePixelRatio||1,2);
 const HOOK={};// app.js hängt sich hier ein: hud, eat, pause, over, tick
 const G={state:'start',mode:'classic',snake:[],prev:null,dir:{x:1,y:0},queue:[],score:0,boost:0,foods:[],pizza:null,pizzaT:0,chili:null,chiliT:0,
   pieces:[],parts:[],texts:[],crits:[],acc:0,tLeft:0,flash:0,shake:0,dieT:0,cause:'',round:null,
-  items:[],itemT:0,eff:{magnet:0,shield:0,slow:0,double:0},rival:null,rivalT:0,wasps:[],hot:0};
+  items:[],itemT:0,eff:{magnet:0,shield:0,slow:0,double:0},rival:null,rivalT:0,wasps:[],hot:0,hunger:0,ch:null,chT:0};
 const HOT_MAX=40;// so lange hält man ohne Jalapeño durch
+const HUNGER_MAX=15,CH_TIME=40,CH_NEED=3;// Hunger-Leiste in Sekunden; Scharf-Challenge
 let lastInput=Date.now(),lastT=performance.now();
 
 // Brett: immer 14 Spalten; wie viele Reihen, hängt von der Höhe ab (nur vor einer Runde neu berechnet)
@@ -39,8 +40,8 @@ function placePiece(){const h=G.snake[0],d=G.dir,o=taken(),c=[];
 function reset(){const y=Math.floor(NY/2);
   Object.assign(G,{snake:[{x:6,y},{x:5,y},{x:4,y},{x:3,y}],prev:null,dir:{x:1,y:0},queue:[],score:0,boost:0,foods:[],pizza:null,chili:null,pieces:[],
     parts:[],texts:[],crits:[],acc:0,flash:0,shake:0,cause:'',pizzaT:9+Math.random()*8,chiliT:11+Math.random()*8,tLeft:G.mode==='time'?90:0,
-    items:[],itemT:6+Math.random()*4,eff:{magnet:0,shield:0,slow:0,double:0},rival:null,rivalT:0,wasps:[],hot:HOT_MAX,
-    round:{doener:0,ayran:0,pizza:0,chili:0,len:4,rivals:0,power:0}});
+    items:[],itemT:6+Math.random()*4,eff:{magnet:0,shield:0,slow:0,double:0},rival:null,rivalT:0,wasps:[],hot:HOT_MAX,hunger:HUNGER_MAX,ch:null,chT:0,
+    round:{doener:0,ayran:0,pizza:0,chili:0,len:4,rivals:0,power:0,ch:0}});
   for(let i=G.mode==='time'?2:1;i>0;i--)spawnFood();
   if(G.mode==='chess')for(let i=0;i<3;i++)placePiece();
   HOOK.hud?.()}
@@ -52,7 +53,7 @@ function pauseGame(){if(G.state==='play'){G.state='pause';HOOK.pause?.(true)}}
 function resumeGame(){if(G.state==='pause'){G.state='play';HOOK.pause?.(false)}}
 function endGame(cause){if(G.state!=='play')return;G.cause=cause;G.state='dying';G.queue=[];
   if(cause==='time'||cause==='quit'){G.dieT=.35;if(cause==='time')SFX.time()}
-  else{G.dieT=.75;G.shake=.4;if(cause==='hot')say((G.snake[0].x+.5)*S,(G.snake[0].y-.5)*S,'Zu wenig Schärfe!','#eb4f4f',1.4);const h=G.snake[0],x=(h.x+.5)*S,y=(h.y+.5)*S;burst(x,y,'#ffffff',16);burst(x,y,'#ff3b30',14);SFX.die()}}
+  else{G.dieT=.75;G.shake=.4;if(cause==='hunger')say((G.snake[0].x+.5)*S,(G.snake[0].y-.5)*S,'Verhungert!','#ea993d',1.4);if(cause==='challenge')say((G.snake[0].x+.5)*S,(G.snake[0].y-.5)*S,'Challenge verloren!','#eb4f4f',1.4);if(cause==='hot')say((G.snake[0].x+.5)*S,(G.snake[0].y-.5)*S,'Zu wenig Schärfe!','#eb4f4f',1.4);const h=G.snake[0],x=(h.x+.5)*S,y=(h.y+.5)*S;burst(x,y,'#ffffff',16);burst(x,y,'#ff3b30',14);SFX.die()}}
 
 function burst(x,y,c,n=14){if(rm)n=Math.ceil(n/3);const k=S/22;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=(40+Math.random()*140)*k;G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.5+Math.random()*.4,c})}}
 function say(x,y,s,c,l=1,bub=false){G.texts.push({x:Math.min(Math.max(x,S*2.2),NX*S-S*2.2),y:Math.max(y,S*1.1),s,c,l,l0:l,bub})}
@@ -73,6 +74,11 @@ const ITEM_TXT={gold:'+3 Gold!',baklava:'+2 Baklava',magnet:'Magnet!',shield:'Sc
 function spawnItem(){if(G.items.length>=2)return;let r=Math.random()*ITEMS.reduce((a,i)=>a+i[1],0),k='gold';for(const[i,w]of ITEMS){if((r-=w)<0){k=i;break}}
   const p=freeCell(3);if(p)G.items.push({...p,k,life:9})}
 const mul=()=>G.eff.double>0?2:1;
+function feed(n){G.hunger=Math.min(HUNGER_MAX,G.hunger+n)}
+// Scharf-Challenge: X Jalapeños in Y Sekunden essen, ohne unter die Punktegrenze zu fallen
+function chStart(){G.ch={t:CH_TIME,need:CH_NEED,got:0,floor:Math.max(0,G.score-10)};const h=G.snake[0];say((h.x+.5)*S,(h.y-1)*S,'Scharf-Challenge!','#eb4f4f',1.8);G.flash=.5;SFX.warn();HOOK.hud?.()}
+function chGot(x,y){G.ch.got++;if(G.ch.got>=G.ch.need){G.ch=null;G.chT=55;G.round.ch++;G.score+=10;burst(x,y,'#ecc852',30);confetti(x,y,30);say(x,y-S,'Challenge geschafft! +10','#40d471',2);SFX.ach();HOOK.eat?.('challenge')}
+  else{say(x,y-S*.9,`${G.ch.got}/${G.ch.need}`,'#eb4f4f',1.2);G.chiliT=Math.min(G.chiliT,1.5)}}
 // Was wäre tödlich, wenn der Kopf auf h geht?
 function fatal(h,grow){if(h.x<0||h.y<0||h.x>=NX||h.y>=NY)return'wall';
   if(G.pieces.some(p=>p.x===h.x&&p.y===h.y))return'piece';
@@ -91,12 +97,12 @@ function step(){G.prev=G.snake.map(s=>({...s}));if(G.queue.length)G.dir=G.queue.
   const fi=G.foods.findIndex(f=>f.x===h.x&&f.y===h.y),onPizza=!!G.pizza&&G.pizza.x===h.x&&G.pizza.y===h.y,onChili=!!G.chili&&G.chili.x===h.x&&G.chili.y===h.y,ii=G.items.findIndex(i=>i.x===h.x&&i.y===h.y),grow=growAt(h);
   G.snake.unshift(h);if(!grow)G.snake.pop();
   const cx=(h.x+.5)*S,cy=(h.y+.5)*S;
-  if(fi>=0){const f=G.foods.splice(fi,1)[0],n=mul();G.score+=n;G.round[f.k]++;eatFx(cx,cy,f.k);if(n>1)say(cx,cy-S*.2,'+2','#b07aff',.9);spawnFood();HOOK.eat?.(f.k)}
-  else if(onPizza){G.pizza=null;G.pizzaT=12+Math.random()*10;G.score+=5*mul();G.boost=6;G.round.pizza++;burst(cx,cy,'#ffb020',26);burst(cx,cy,'#e33',12);say(cx,cy,`+${5*mul()} Turbo!`,'#ea993d',1.3);confetti(cx,cy,18);SFX.pizza();HOOK.eat?.('pizza')}
-  else if(onChili){G.chili=null;G.chiliT=13+Math.random()*10;G.score=Math.max(0,G.score-5);G.hot=HOT_MAX;G.round.chili++;G.flash=1;G.shake=.25;burst(cx,cy,'#ff3b30',22);burst(cx,cy,'#2f9a22',10);say(cx,cy,'−5 Scharf!','#eb4f4f',1.5);SFX.chili();HOOK.eat?.('chili')}
+  if(fi>=0){const f=G.foods.splice(fi,1)[0],n=mul();G.score+=n;G.round[f.k]++;feed(7);eatFx(cx,cy,f.k);if(n>1)say(cx,cy-S*.2,'+2','#b07aff',.9);spawnFood();HOOK.eat?.(f.k)}
+  else if(onPizza){G.pizza=null;G.pizzaT=12+Math.random()*10;G.score+=5*mul();G.boost=6;feed(HUNGER_MAX);G.round.pizza++;burst(cx,cy,'#ffb020',26);burst(cx,cy,'#e33',12);say(cx,cy,`+${5*mul()} Turbo!`,'#ea993d',1.3);confetti(cx,cy,18);SFX.pizza();HOOK.eat?.('pizza')}
+  else if(onChili){G.chili=null;G.chiliT=13+Math.random()*10;G.score=Math.max(0,G.score-5);G.hot=HOT_MAX;G.round.chili++;if(G.ch)chGot(cx,cy);G.flash=1;G.shake=.25;burst(cx,cy,'#ff3b30',22);burst(cx,cy,'#2f9a22',10);say(cx,cy,'−5 Scharf!','#eb4f4f',1.5);SFX.chili();HOOK.eat?.('chili')}
   if(ii>=0){const it=G.items.splice(ii,1)[0],k=it.k;G.round.power++;burst(cx,cy,(ITC[k]||['','#fff'])[1],20);confetti(cx,cy,14);
-    if(k==='gold'){const n=3*mul();G.score+=n;say(cx,cy,`+${n} Gold!`,'#ecc852',1.3);SFX.pizza();HOOK.eat?.('gold')}
-    else if(k==='baklava'){const n=2*mul();G.score+=n;say(cx,cy,`+${n} Baklava`,'#e8a840',1.2);SFX.coin();HOOK.eat?.('baklava')}
+    if(k==='gold'){const n=3*mul();G.score+=n;feed(6);say(cx,cy,`+${n} Gold!`,'#ecc852',1.3);SFX.pizza();HOOK.eat?.('gold')}
+    else if(k==='baklava'){const n=2*mul();G.score+=n;feed(6);say(cx,cy,`+${n} Baklava`,'#e8a840',1.2);SFX.coin();HOOK.eat?.('baklava')}
     else{G.eff[k]={magnet:8,shield:15,slow:6,double:10}[k];say(cx,cy,ITEM_TXT[k],(ITC[k]||['','#fff'])[1],1.3);SFX.power();HOOK.eat?.('power')}}
   if(G.eff.magnet>0)for(const f of G.foods){const dx=h.x-f.x,dy=h.y-f.y;if(Math.abs(dx)+Math.abs(dy)>6||Math.abs(dx)+Math.abs(dy)<=1)continue;
     const n={x:f.x+(Math.abs(dx)>=Math.abs(dy)?Math.sign(dx):0),y:f.y+(Math.abs(dx)<Math.abs(dy)?Math.sign(dy):0)};if(!taken().has(ck(n.x,n.y))){f.x=n.x;f.y=n.y}}
@@ -163,6 +169,10 @@ function update(dt){time+=dt;
   // Pflicht-Jalapeño: ohne Schärfe hält der Drache nicht lange durch
   {const was=Math.ceil(G.hot);G.hot-=dt;if(G.hot<=12){if(!G.chili){const p=freeCell(4);if(p)G.chili={...p,life:99,must:true}}else G.chili.must=true}
     if(Math.ceil(G.hot)!==was&&G.hot<=10&&G.hot>0)SFX.tick();if(G.hot<=0){G.hot=0;return endGame('hot')}}
+  {const was=Math.ceil(G.hunger);G.hunger-=dt;if(Math.ceil(G.hunger)!==was&&G.hunger<=4&&G.hunger>0)SFX.tick();if(G.hunger<=0){G.hunger=0;return endGame('hunger')}}
+  if(G.ch){const c=G.ch;c.t-=dt;if(!G.chili&&G.chiliT>1.5)G.chiliT=1.5;
+    if(G.score<c.floor)return endGame('challenge');if(c.t<=0){c.t=0;return endGame('challenge')}}
+  else if(G.score>=20&&(G.chT-=dt)<=0)chStart();
   for(const k in G.eff)if(G.eff[k]>0)G.eff[k]=Math.max(0,G.eff[k]-dt);
   for(let i=G.items.length-1;i>=0;i--){G.items[i].life-=dt;if(G.items[i].life<=0)G.items.splice(i,1)}
   if((G.itemT-=dt)<=0){spawnItem();G.itemT=7+Math.random()*6}
@@ -219,11 +229,23 @@ function draw(dt){if(!S)return;if(!spr)makeSprites();
     ctx.font=`${S*.8}px "Lilita One",Nunito,system-ui,sans-serif`;ctx.lineWidth=Math.max(3,S*.2);ctx.strokeStyle=INK;ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle=t.c;ctx.fillText(t.s,t.x,t.y)}
   ctx.globalAlpha=1;
   // Anzeigen auf dem Brett: Schärfe-Uhr und aktive Power-Ups
-  {const pad=S*.25,hh=S*.9;let x=pad;ctx.font=`${S*.6}px "Lilita One",Nunito,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
-    const pill=(k,txt,warn)=>{const tw=ctx.measureText(txt).width,w2=hh*1.25+tw+S*.4;ctx.fillStyle=warn?`rgba(235,79,79,${.75+.25*Math.sin(time*10)})`:'rgba(255,255,255,.92)';ctx.strokeStyle=INK;ctx.lineWidth=2;rr(x,pad,w2,hh,hh/2);ctx.fill();ctx.stroke();
-      if(spr[k])ctx.drawImage(spr[k].c,x-hh*.2,pad-hh*.2,hh*1.4,hh*1.4);ctx.lineWidth=Math.max(2,S*.12);ctx.strokeStyle=warn?INK:'#fff';ctx.fillStyle=warn?'#fff':INK;if(warn)ctx.strokeText(txt,x+hh*1.25,pad+hh/2+1);ctx.fillText(txt,x+hh*1.25,pad+hh/2+1);x+=w2+S*.2};
+  {const pad=S*.25,hh=S*.9;let x=pad,py=pad,lim=NX*S-pad-S*3.8;ctx.font=`${S*.6}px "Lilita One",Nunito,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
+    const pill=(k,txt,warn)=>{const tw=ctx.measureText(txt).width,w2=hh*1.25+tw+S*.4;if(x+w2>lim&&x>pad){x=pad;py+=hh+S*.2;lim=NX*S-pad}ctx.fillStyle=warn?`rgba(235,79,79,${.75+.25*Math.sin(time*10)})`:'rgba(255,255,255,.92)';ctx.strokeStyle=INK;ctx.lineWidth=2;rr(x,py,w2,hh,hh/2);ctx.fill();ctx.stroke();
+      if(spr[k])ctx.drawImage(spr[k].c,x-hh*.2,py-hh*.2,hh*1.4,hh*1.4);ctx.lineWidth=Math.max(2,S*.12);ctx.strokeStyle=warn?INK:'#fff';ctx.fillStyle=warn?'#fff':INK;if(warn)ctx.strokeText(txt,x+hh*1.25,py+hh/2+1);ctx.fillText(txt,x+hh*1.25,py+hh/2+1);x+=w2+S*.2};
     if(G.state==='play'||G.state==='pause'){if(G.hot<=15)pill('chili',`Iss Jalapeño! ${Math.ceil(G.hot)}`,true);
-      for(const k of['shield','magnet','slow','double'])if(G.eff[k]>0)pill(k,String(Math.ceil(G.eff[k])),false)}
+      for(const k of['shield','magnet','slow','double'])if(G.eff[k]>0)pill(k,String(Math.ceil(G.eff[k])),false);
+      // Hunger-Leiste
+      {const bw=S*3.6,bx=NX*S-pad-bw,low=G.hunger<=4,f=G.hunger/HUNGER_MAX;ctx.fillStyle='rgba(255,255,255,.92)';ctx.strokeStyle=INK;ctx.lineWidth=2;rr(bx,pad,bw,hh,hh/2);ctx.fill();ctx.stroke();
+        const ix=bx+hh*.9,iw=bw-hh*1.15,ih=hh*.42,iy=pad+(hh-ih)/2;ctx.fillStyle='rgba(29,27,76,.15)';rr(ix,iy,iw,ih,ih/2);ctx.fill();
+        ctx.fillStyle=low?`rgba(235,79,79,${.7+.3*Math.sin(time*12)})`:f<.5?'#ea993d':'#40d471';if(f>0){rr(ix,iy,Math.max(ih,iw*f),ih,ih/2);ctx.fill()}
+        if(spr.doener)ctx.drawImage(spr.doener.c,bx-hh*.2,pad-hh*.2,hh*1.4,hh*1.4)}
+      // Scharf-Challenge
+      if(G.ch){const c=G.ch,cw=Math.min(NX*S-pad*2,S*10.5),cx0=(NX*S-cw)/2,cy0=py+hh+S*.3,ch=S*2.3,bad=G.score-c.floor<=3||c.t<=8;
+        ctx.fillStyle='rgba(255,255,255,.95)';ctx.strokeStyle=bad?`rgb(${200+55*Math.sin(time*10)|0},60,60)`:'#eb4f4f';ctx.lineWidth=3;rr(cx0,cy0,cw,ch,S*.5);ctx.fill();ctx.stroke();
+        ctx.textAlign='left';ctx.fillStyle='#eb4f4f';ctx.font=`${S*.62}px "Lilita One",Nunito,sans-serif`;ctx.fillText('SCHARF-CHALLENGE',cx0+S*.4,cy0+S*.55);
+        ctx.textAlign='right';ctx.fillStyle=c.t<=8?'#eb4f4f':INK;ctx.fillText(`0:${String(Math.ceil(c.t)).padStart(2,'0')}`,cx0+cw-S*.4,cy0+S*.55);
+        for(let i=0;i<c.need;i++){const ix=cx0+S*.4+i*S*1.1,iy=cy0+S*1.05;ctx.globalAlpha=i<c.got?1:.25;if(spr.chili)ctx.drawImage(spr.chili.c,ix-S*.15,iy-S*.15,S*1.2,S*1.2);ctx.globalAlpha=1}
+        ctx.textAlign='right';ctx.fillStyle=bad?'#eb4f4f':INK;ctx.font=`${S*.5}px "Lilita One",Nunito,sans-serif`;ctx.fillText(`Punkte ${G.score} · mind. ${c.floor}`,cx0+cw-S*.4,cy0+S*1.65)}}
     ctx.textAlign='center'}
   ctx.restore();
   if(G.flash>0){ctx.fillStyle=`rgba(255,45,30,${G.flash*.3})`;ctx.fillRect(0,0,W,H)}}
