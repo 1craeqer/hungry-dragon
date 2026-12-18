@@ -60,6 +60,7 @@ function confetti(x,y,n=12){if(rm)n=Math.ceil(n/3);for(let i=0;i<n;i++){const a=
 function eatFx(cx,cy,k){const sk=curSkin();burst(cx,cy,k==='doener'?'#e8a050':'#ffffff',10);confetti(cx,cy);
   if(sk.t==='pig'){say(cx,cy-S*.9,'Oink!','#ed61a4',1.1,true);burst(cx,cy,'#ffb3c1',10);SFX.oink()}
   else if(sk.t==='eggs'){G.crits.push({x:cx,y:cy,vx:(Math.random()<.5?-1:1)*S*(1.1+Math.random()),l:1.9,ph:Math.random()*6});say(cx,cy-S*.9,'Piep!','#e9ab35',1,true);SFX.chirp()}
+  else if(sk.t==='simit'){say(cx,cy-S*.9,'Knusper!','#c9772a',1.05,true);burst(cx,cy,'#fff4d6',12);SFX.crunch()}
   else say(cx,cy-S*.2,'+1','#ecc852',.9)}
 
 function step(){G.prev=G.snake.map(s=>({...s}));if(G.queue.length)G.dir=G.queue.shift();

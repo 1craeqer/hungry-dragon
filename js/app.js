@@ -80,6 +80,7 @@ const SFX=(()=>{let ac=null,out=null,nb=null;
     reveal:o=>{noise(.5,{v:.12,f:2500,q:.5,type:'highpass'});const f=[523,659,784,1047,1319,1568];for(let i=0;i<=Math.min(5,o+2);i++)tone(f[i],.22,{v:.11,delay:.05+i*.08})},
     ach:()=>[784,988,1175,1568].forEach((f,i)=>tone(f,.15,{v:.09,delay:i*.07})),
     oink:()=>{grunt(0,210);grunt(.17,180)},
+    crunch:()=>{noise(.07,{v:.2,f:2600,q:.8});noise(.06,{v:.16,f:1800,q:.9,delay:.08});noise(.08,{v:.14,f:3200,q:.7,delay:.15})},
     chirp:()=>{tone(2300,.07,{type:'sine',v:.09,to:3200});tone(2500,.08,{type:'sine',v:.08,to:3400,delay:.1})}}})();
 
 // ---- kleine Helfer für die Oberfläche ----
@@ -117,10 +118,12 @@ function showTab(t){curTab=t;for(const b of document.querySelectorAll('.tabbar b
 // ---- Start: dein Skin auf dem Podest ----
 function avatar(cnv,sk,css){const c=setupCanvas(cnv,css),s=css*.5,pts=[];for(let i=0;i<4;i++)pts.push({x:css*.66-i*s*.72,y:css*.54+i*s*.08});
   withCtx(c,()=>drawSnake(pts,sk,Math.atan2(pts[0].y-pts[1].y,pts[0].x-pts[1].x),null,false),s)}
-function drawHero(){const cnv=$('heroCv'),w=cnv.clientWidth,h=cnv.clientHeight;if(!w||!h)return;const c=cv2(cnv,w,h);
+function drawHero(){const cnv=$('heroCv'),w=cnv.clientWidth,h=cnv.clientHeight;if(!w||!h)return;
+  let c;if(cnv.width!==Math.round(w*dpr)||cnv.height!==Math.round(h*dpr))c=cv2(cnv,w,h);else{c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h)}
+  const tt=rm?0:time;
   const px=w/2,py=h-52,rx=Math.max(70,Math.min(124,w*.33,h*.34)),ry=rx*.25,ph=rx*.21,k=rx/96;
   c.save();c.translate(px,py-40*k);const rg=c.createRadialGradient(0,0,0,0,0,Math.min(w*.55,h*.9));rg.addColorStop(0,'rgba(255,255,255,.5)');rg.addColorStop(.6,'rgba(255,255,255,.18)');rg.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=rg;
-  for(let i=0;i<14;i++){c.beginPath();c.moveTo(0,0);c.arc(0,0,Math.min(w*.55,h*.9),i*Math.PI/7+.1,(i+.5)*Math.PI/7+.1);c.closePath();c.fill()}c.restore();
+  for(let i=0;i<14;i++){const o=.1+tt*.06;c.beginPath();c.moveTo(0,0);c.arc(0,0,Math.min(w*.55,h*.9),i*Math.PI/7+o,(i+.5)*Math.PI/7+o);c.closePath();c.fill()}c.restore();
   c.lineWidth=3;c.strokeStyle=INK;c.lineJoin='round';
   c.fillStyle='rgba(29,27,76,.3)';c.beginPath();c.ellipse(px,py+ph+8,rx+6,ry+4,0,0,7);c.fill();
   const sg=c.createLinearGradient(px-rx,0,px+rx,0);sg.addColorStop(0,'#734ede');sg.addColorStop(.35,'#a07af0');sg.addColorStop(1,'#5235b1');
@@ -129,19 +132,30 @@ function drawHero(){const cnv=$('heroCv'),w=cnv.clientWidth,h=cnv.clientHeight;i
   const tg=c.createLinearGradient(0,py-ry,0,py+ry);tg.addColorStop(0,'#e3d1fa');tg.addColorStop(1,'#b897f4');c.fillStyle=tg;c.beginPath();c.ellipse(px,py,rx,ry,0,0,7);c.fill();c.stroke();
   c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.beginPath();c.ellipse(px,py,rx-12*k,ry-6*k,0,0,7);c.stroke();
   c.fillStyle='rgba(29,27,76,.22)';c.beginPath();c.ellipse(px,py+2,rx-20*k,ry-8*k,0,0,7);c.fill();
-  const s=36*k,pts=[];for(let i=0;i<7;i++)pts.push({x:px+80*k-i*26*k,y:py-16*k+Math.sin(i*1.05+.4)*12*k-(i===0?6*k:0)});
+  const s=36*k,pts=[],bob=Math.sin(tt*2)*3*k;for(let i=0;i<7;i++)pts.push({x:px+80*k-i*26*k+Math.sin(tt*1.3+i*.5)*3*k,y:py-16*k+bob+Math.sin(i*1.05+.4-tt*2.4)*12*k-(i===0?6*k+Math.abs(Math.sin(tt*1.7))*4*k:0)});
   withCtx(c,()=>drawSnake(pts,curSkin(),Math.atan2(pts[0].y-pts[1].y,pts[0].x-pts[1].x),'#2a1a6a',false),s);
-  c.fillStyle='#fff';const R=rng(4);for(let i=0;i<6;i++)sparkle(c,w*(.22+R()*.56),h*(.04+R()*.4),3+R()*5)}
+  c.fillStyle='#fff';const R=rng(4);for(let i=0;i<6;i++){const ph=R()*6;c.globalAlpha=.45+.55*Math.abs(Math.sin(tt*1.5+ph));sparkle(c,w*(.22+R()*.56),h*(.04+R()*.4),(3+R()*5)*(.8+.3*Math.sin(tt*2+ph)))}c.globalAlpha=1}
+// Start-Bild läuft mit etwa 30 Bildern pro Sekunde, solange es sichtbar ist
+let heroT=0;function heroLoop(t){requestAnimationFrame(heroLoop);if(rm||document.hidden||curTab!=='play'||document.body.classList.contains('ingame')||t-heroT<33)return;heroT=t;drawHero()}
+// Lobby-Hintergrund passt sich der Map an: zwei Ebenen, die weich überblenden
+let ambOn=0,ambId='';function ambUI(){const m=curMap();if(m.id===ambId)return;ambId=m.id;const el=[$('amb0'),$('amb1')],nx=el[1-ambOn],cl=m.bg;
+  if(cl){nx.style.backgroundImage=`radial-gradient(60% 45% at 20% 25%,${cl[0]}cc,transparent 70%),radial-gradient(55% 50% at 85% 70%,${cl[2]}cc,transparent 70%),linear-gradient(160deg,${cl[0]},${cl[1]} 55%,${cl[2]})`;nx.classList.add('on');}
+  el[ambOn].classList.remove('on');if(cl)ambOn=1-ambOn}
+
 function renderMode(){const m=modeById(P.mode),mi=$('modeIc');mi.style.background=`linear-gradient(${m.c[0]},${m.c[1]})`;mi.innerHTML=ic(m.i);
   $('modeName').textContent=m.n;$('modeDesc').textContent=m.d}
 function renderLobby(){const sk=curSkin();$('whoName').textContent=P.name||'Spieler';$('whoBest').textContent='Rekord '+Math.max(0,...Object.values(P.best));
   avatar($('avaCv'),sk,32);drawHero();$('heroName').textContent=sk.n;rarChip($('heroRar'),sk.r);
-  mapPreview($('mapCv'),curMap(),false,38);renderMode();badges()}
+  mapPreview($('mapCv'),curMap(),false,38);renderMode();badges();ambUI()}
 
 // ---- Modus wählen ----
 function openModes(){$('modeList').innerHTML=MODES.map(m=>`<button class="mopt" type="button" data-mode="${m.id}" aria-pressed="${m.id===P.mode}"><span class="mtile" style="background:linear-gradient(${m.c[0]},${m.c[1]})">${ic(m.i)}</span><span class="mt"><b>${esc(m.n)}</b><small>${esc(m.d)}</small></span><span class="rec">${ic('trophy')}${P.best[m.id]||0}</span></button>`).join('');
   openModal('modeSheet');setTimeout(()=>$('modeList').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true}),40)}
 function openModal(id){$(id).hidden=false}
+function openSkins(){const own=SKINS.filter(s=>P.skins.includes(s.id)).sort((a,b)=>RAR[b.r].o-RAR[a.r].o);
+  $('skinList').innerHTML=own.map(s=>`<button class="sopt" type="button" data-skin="${s.id}" aria-pressed="${s.id===P.skin}" style="--rc:${RAR[s.r].c}"><canvas></canvas><b>${esc(s.n)}</b></button>`).join('');
+  [...$('skinList').querySelectorAll('canvas')].forEach((c,i)=>skinPreview(c,own[i],false,84));
+  $('skinMore').textContent=`${own.length} von ${SKINS.length} · Mehr in der Sammlung`;openModal('skinSheet')}
 function closeModal(id){$(id).hidden=true}
 
 // ---- Spiel-Anbindung ----
@@ -366,6 +380,22 @@ async function cloudInit(){const c=window.claude;if(!c||typeof c.use!=='function
     if(take)toast('check','Spielstand geladen','Aus deinem Claude-Konto')}catch(e){}}
 
 // ---- Bedienung ----
+// Spielstand-Code: Profil als Text, mit Prüfsumme
+const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t)));
+function saveCode(){const j=JSON.stringify(P);return'HD2-'+cyrb53(j).toString(36)+'-'+b64e(j)}
+function readCode(t){const m=String(t).replace(/\s+/g,'').match(/^HD2-([a-z0-9]+)-(.+)$/);if(!m)return null;try{const j=b64d(m[2]);if(cyrb53(j).toString(36)!==m[1])return null;const o=JSON.parse(j);return o&&typeof o==='object'&&!Array.isArray(o)?o:null}catch(e){return null}}
+$('saveBtn').onclick=()=>{$('saveCode').value=saveCode();$('saveMsg').textContent='';$('saveMsg').className='cmsg';SFX.click();openModal('saveSheet')};
+$('saveCopy').onclick=async()=>{const ta=$('saveCode');ta.value=saveCode();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true}catch(e){ta.focus();ta.select();try{ok=document.execCommand('copy')}catch(e2){}}
+  $('saveMsg').textContent=ok?'Kopiert! Heb den Code gut auf.':'Markier den Code und kopier ihn selbst.';$('saveMsg').className='cmsg '+(ok?'ok':'err')};
+$('saveLoad').onclick=()=>{const r=readCode($('saveCode').value);if(!r){$('saveMsg').textContent='Dieser Code passt nicht.';$('saveMsg').className='cmsg err';SFX.err();return}
+  const myId=P.id;applyRemote(r);P.id=myId;save();closeModal('saveSheet');SFX.coin();toast('check','Spielstand geladen',`${P.coins} Münzen · ${P.skins.length} Skins`)};
+// beim Verlassen sofort sichern
+function flushNow(){LS.set('hd2-profile',P);if(CLOUD.ready&&CLOUD.dirty){clearTimeout(CLOUD.t);cloudFlush()}}
+addEventListener('pagehide',flushNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNow()});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+$('heroBtn').onclick=()=>{SFX.click();openSkins()};
+$('skinList').addEventListener('click',e=>{const b=e.target.closest('button[data-skin]');if(!b)return;P.skin=b.dataset.skin;save();SFX.click();closeModal('skinSheet');renderLobby();toast('sparkle','Ausgerüstet',curSkin().n)});
+$('skinMore').onclick=()=>{closeModal('skinSheet');collKind='skins';showTab('coll')};
 $('go').onclick=play;$('again').onclick=play;$('menu').onclick=toMenu;$('resume').onclick=resumeGame;
 $('quit').onclick=()=>{if(G.state!=='pause')return;$('ovPause').hidden=true;G.state='play';endGame('quit')};
 $('pauseBtn').onclick=()=>G.state==='play'?pauseGame():resumeGame();
@@ -383,7 +413,7 @@ $('freebar').onclick=()=>{if(P.free<=0)go('tasks')};
 document.querySelector('.tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b&&b.dataset.tab!==curTab)go(b.dataset.tab)});
 $('lbModes').addEventListener('click',e=>{const b=e.target.closest('[data-lbm]');if(!b)return;lbMode=b.dataset.lbm;SFX.click();renderLB()});
 $('lbSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;lbSrc=b.dataset.src;SFX.click();renderLB()});
-for(const id of['modeSheet','lbSheet','nameSheet'])$(id).addEventListener('click',e=>{if(e.target.id===id||e.target.closest('[data-close]'))closeModal(id)});
+for(const id of['modeSheet','lbSheet','nameSheet','skinSheet','saveSheet'])$(id).addEventListener('click',e=>{if(e.target.id===id||e.target.closest('[data-close]'))closeModal(id)});
 $('boxGrid').addEventListener('click',e=>{const b=e.target.closest('[data-box]');if(b)openBox(b.dataset.box)});
 $('reveal').addEventListener('click',e=>{if(e.target.closest('#rvEquip')){P.skin=rvSk.id;save();SFX.click();toast('sparkle','Ausgerüstet',rvSk.n);closeReveal();return}
   if(e.target.closest('#rvOk')){closeReveal();return}rvOpen()});
@@ -424,6 +454,6 @@ function boot(){fillIcons();ensureMissions();G.mode=P.mode;$('name').value=P.nam
   // Schrift fertig geladen: Start-Bild neu zeichnen
   document.fonts?.ready?.then(()=>{if(curTab==='play'&&!ingame())renderLobby()});
   const ds=dailyState();if(ds.ready)setTimeout(()=>{if(!document.body.classList.contains('ingame'))toast('gift','Tägliche Belohnung wartet!',`+${ds.amt} Münzen bei „Aufgaben“`)},900);
-  checkAch();cloudInit()}
+  checkAch();cloudInit();requestAnimationFrame(heroLoop)}
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(boot):boot();

@@ -33,7 +33,23 @@ button{cursor:pointer;-webkit-appearance:none;appearance:none;background:none;bo
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
-#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#sky{position:fixed;inset:-4%;width:108%;height:108%;pointer-events:none;z-index:0;animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(-1.5%,1%) rotate(.6deg)}100%{transform:translate(1.2%,-1.2%) rotate(-.5deg)}}
+body::before{content:"";position:fixed;inset:-20%;z-index:0;pointer-events:none;background:radial-gradient(40% 30% at 30% 30%,rgba(255,255,255,.22),transparent 70%),radial-gradient(35% 30% at 75% 70%,rgba(166,108,239,.35),transparent 70%);animation:glow 18s ease-in-out infinite alternate}
+@keyframes glow{0%{transform:translate(-6%,-4%) scale(1)}100%{transform:translate(6%,5%) scale(1.12)}}
+.amb{position:fixed;inset:-10%;z-index:0;pointer-events:none;opacity:0;transition:opacity .9s ease;background-size:140% 140%;animation:ambm 22s ease-in-out infinite alternate}
+.amb.on{opacity:.72}
+@keyframes ambm{0%{background-position:0% 0%;transform:scale(1)}100%{background-position:100% 100%;transform:scale(1.06)}}
+.herobtn{position:absolute;left:24%;right:24%;top:28%;bottom:0;z-index:1;border-radius:30px;background:none;border:0;cursor:pointer}
+.herobtn:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.plate{pointer-events:none}.plate .swap{display:grid;place-items:center;width:18px;height:18px;margin-left:-2px;opacity:.55}.plate .swap .i{width:18px;height:18px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.sopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:16px;border:2px solid var(--line);background:#f6f5fc}
+.sopt canvas{width:72px;height:72px;border-radius:12px;border-bottom:4px solid var(--rc)}
+.sopt b{font-size:12px;line-height:1.15;text-align:center}
+.sopt[aria-pressed="true"]{border-color:var(--g3);background:#eafbef;box-shadow:inset 0 0 0 2px var(--g2)}
+.btn.wide,.btn.sm.wide{width:100%}
+.coderow .btn.wide{flex:1}
 .i{width:24px;height:24px;display:block;flex:none}
 img.i{object-fit:contain}
 img.i.fd{transform:scale(1.35)}
@@ -326,6 +342,7 @@ body.ingame .app,body.ingame .tabbar{display:none}
 </style>
 </head>
 <body>
+<div class="amb" id="amb0" aria-hidden="true"></div><div class="amb" id="amb1" aria-hidden="true"></div>
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="toasts" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -361,7 +378,8 @@ body.ingame .app,body.ingame .tabbar{display:none}
       <button class="fb l t2" id="fbBonus" type="button" style="background:linear-gradient(var(--v1),var(--v2))" aria-label="Zeitbonus"><span class="ic-clock"></span><span>Bonus</span><i class="badge t" id="bBonus" hidden></i></button>
       <button class="fb r t1" id="fbTop" type="button" style="background:linear-gradient(var(--y1),var(--y2))" aria-label="Bestenliste"><span class="ic-trophy"></span><span>Top 10</span></button>
       <button class="fb r t2" id="fbMap" type="button" style="background:linear-gradient(var(--b1),var(--b2))" aria-label="Map wählen"><canvas id="mapCv"></canvas><span>Map</span></button>
-      <div class="plate"><b id="heroName"></b><span class="rar" id="heroRar"></span></div>
+      <button class="herobtn" id="heroBtn" type="button" aria-label="Figur wechseln"></button>
+      <div class="plate"><b id="heroName"></b><span class="rar" id="heroRar"></span><span class="swap"><span class="ic-chev"></span></span></div>
     </div>
     <button class="modebtn" id="modeBtn" type="button" aria-label="Spielmodus ändern"><span class="mtile" id="modeIc"></span><span class="mt"><small>Modus</small><b id="modeName"></b><em id="modeDesc"></em></span><span class="chg">Ändern<span class="ic-chev"></span></span></button>
     <button class="btn play" id="go" type="button"><span class="ic-play"></span><span>SPIELEN!</span></button>
@@ -416,6 +434,7 @@ body.ingame .app,body.ingame .tabbar{display:none}
       <div class="set"><span><span class="ic-snd1"></span>Sound</span><label class="switch"><input type="checkbox" id="sndSw" aria-label="Sound"><span></span></label></div>
       <div class="set"><span><span class="ic-phone"></span><span>Als App installieren<small>Mit Döner-Symbol auf dem Startbildschirm</small></span></span><button class="btn sm alt" id="installBtn" type="button">So geht’s</button></div>
       <div class="set"><span><span class="ic-globe"></span>Online-Bestenliste</span><span id="onlineSt"></span></div>
+      <div class="set"><span><span class="ic-key"></span><span>Spielstand-Code<small>Für ein neues Gerät oder als Sicherung</small></span></span><button class="btn sm alt" id="saveBtn" type="button">Öffnen</button></div>
     </div>
     <p class="foot">Hungriger Drache · von Kian · Version 2</p>
   </section>
@@ -474,6 +493,17 @@ body.ingame .app,body.ingame .tabbar{display:none}
     <button class="btn" id="shOk" type="button"></button>
     <button class="btn alt" id="shNo" type="button">Abbrechen</button>
   </div>
+</div>
+<div class="modal" id="skinSheet" hidden role="dialog" aria-modal="true" aria-labelledby="ssT">
+  <div class="sheet"><h3 id="ssT">Figur wählen<button class="x" type="button" data-close aria-label="Schließen"><span class="ic-close"></span></button></h3>
+    <div class="sgrid" id="skinList"></div><button class="btn alt sm wide" id="skinMore" type="button"></button></div>
+</div>
+<div class="modal" id="saveSheet" hidden role="dialog" aria-modal="true" aria-labelledby="svT">
+  <div class="sheet"><h3 id="svT">Spielstand-Code<button class="x" type="button" data-close aria-label="Schließen"><span class="ic-close"></span></button></h3>
+    <p class="note" style="margin-top:0">Kopier den Code und heb ihn auf. Auf einem anderen Gerät fügst du ihn hier ein und drückst „Laden“.</p>
+    <textarea class="field" id="saveCode" rows="4" spellcheck="false" autocomplete="off" aria-label="Spielstand-Code" style="height:auto;font:600 12px/1.3 ui-monospace,monospace;resize:none;word-break:break-all"></textarea>
+    <p class="cmsg" id="saveMsg" aria-live="polite"></p>
+    <div class="coderow" style="margin-top:10px"><button class="btn sm alt wide" id="saveCopy" type="button">Code kopieren</button><button class="btn sm wide" id="saveLoad" type="button">Laden</button></div></div>
 </div>
 <div class="modal" id="modeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="msT">
   <div class="sheet"><h3 id="msT">Modus wählen<button class="x" type="button" data-close aria-label="Schließen"><span class="ic-close"></span></button></h3><div class="mlist" id="modeList"></div></div>
