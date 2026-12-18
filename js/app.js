@@ -11,6 +11,8 @@ const skinById=id=>SKINS.find(s=>s.id===id),mapById=id=>MAPS.find(m=>m.id===id),
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const TB=1800,TB_AMT=15;// Zeitbonus: alle 30 Minuten aktiver Zeit 15 Münzen
 const START_MAPS=['mat','gold'];// diese Maps hat jeder von Anfang an
+// Cloud-Speicher auf dem Claude-Link (db): Fortschritt pro Konto, Bestenliste für alle
+const CLOUD={db:null,uid:null,ready:false,busy:false,dirty:false,t:0,lastScore:''};
 
 // ---- Profil: liegt nur auf diesem Gerät ----
 function newId(){const a=new Uint8Array(16);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<16;i++)a[i]=Math.random()*256}return[...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -23,7 +25,8 @@ function migrate(){let nm='';try{nm=localStorage.getItem('drache-name')||''}catc
   if(old&&typeof old==='object'){const p=old[(nm||'drache').trim().toLowerCase()]||Object.values(old).sort((a,b)=>(+b.c||0)-(+a.c||0))[0];
     if(p&&typeof p==='object')Object.assign(out,{coins:Math.max(50,Math.floor(+p.c||0)),skins:Array.isArray(p.sk)?p.sk:['red'],maps:Array.isArray(p.mp)?p.mp:[],skin:p.s||'red',map:p.m&&p.m!=='gold'?p.m:'mat'})}
   return out}
-function loadProfile(){let p=LS.get('hd2-profile',null);if(!p||typeof p!=='object'||Array.isArray(p))p=Object.assign(freshProfile(),migrate());
+function loadProfile(){let p=LS.get('hd2-profile',null);if(!p||typeof p!=='object'||Array.isArray(p))p=Object.assign(freshProfile(),migrate());return normProfile(p)}
+function normProfile(p){
   const d=freshProfile();for(const k in d)if(p[k]===undefined||(p[k]===null&&k!=='mis'))p[k]=d[k];
   for(const k of['stats','best']){if(!p[k]||typeof p[k]!=='object')p[k]=d[k];for(const j in d[k])if(typeof p[k][j]!==typeof d[k][j])p[k][j]=d[k][j]}
   if(!Array.isArray(p.stats.modes))p.stats.modes=[];if(!Array.isArray(p.codes))p.codes=[];if(!p.ach||typeof p.ach!=='object')p.ach={};if(!p.daily||typeof p.daily!=='object')p.daily={last:'',streak:0};
@@ -33,7 +36,7 @@ function loadProfile(){let p=LS.get('hd2-profile',null);if(!p||typeof p!=='objec
   p.coins=Math.max(0,Math.floor(+p.coins||0));p.free=Math.max(0,Math.floor(+p.free||0));p.tb=Math.min(TB,Math.max(0,+p.tb||0));p.name=clean(p.name);if(p.name)p.askedName=true;
   return p}
 const P=loadProfile();
-function save(){LS.set('hd2-profile',P)}
+function save(){LS.set('hd2-profile',P);cloudQueue()}
 function curSkin(){return skinById(P.skin)||SKINS[0]}
 function curMap(){return mapById(P.map)||MAPS[0]}
 const BOARD=(()=>{let b=LS.get('hd2-board',null);
@@ -178,16 +181,21 @@ function finishRound(){const sc=G.score,m=G.mode,r=G.round,s=P.stats;
   setTimeout(()=>$('again').focus({preventScroll:true}),60)}
 
 // ---- Bestenliste: Gerät, und online wenn eingerichtet (Supabase) ----
-const online=()=>!!(ONLINE.url&&ONLINE.key);
+const online=()=>CLOUD.ready||!!(ONLINE.url&&ONLINE.key);
 let lbSrc='local',lbReq=0,lbMode='classic';
 async function sb(path,opt={}){const r=await fetch(ONLINE.url.replace(/\/+$/,'')+path,{...opt,headers:{apikey:ONLINE.key,Authorization:'Bearer '+ONLINE.key,'Content-Type':'application/json'}});
   if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();return t?JSON.parse(t):null}
-function submitOnline(mode,score){if(!online())return;sb('/rest/v1/rpc/submit_score',{method:'POST',body:JSON.stringify({p_device:P.id,p_name:P.name||'Drache',p_mode:mode,p_score:score})}).then(()=>{if(lbSrc==='online'&&!$('lbSheet').hidden)renderLB()}).catch(()=>{})}
+function submitOnline(mode,score){if(CLOUD.ready||!online())return;sb('/rest/v1/rpc/submit_score',{method:'POST',body:JSON.stringify({p_device:P.id,p_name:P.name||'Drache',p_mode:mode,p_score:score})}).then(()=>{if(lbSrc==='online'&&!$('lbSheet').hidden)renderLB()}).catch(()=>{})}
 const lbRow=(n,s,i,me)=>`<li class="${me?'me':''}"><span class="rk">${i<3?rankIc(i):i+1}</span><span class="nm">${esc(n)}</span><b>${Math.floor(+s)||0}</b></li>`;
-function openLB(){lbMode=P.mode;openModal('lbSheet');renderLB()}
+function openLB(){lbMode=P.mode;if(online())lbSrc='online';openModal('lbSheet');renderLB()}
 function renderLB(){const m=lbMode,el=$('lb');$('lbSeg').hidden=!online();
   $('lbModes').innerHTML=MODES.map(x=>`<button type="button" data-lbm="${x.id}" aria-pressed="${x.id===m}">${esc(x.n)}</button>`).join('');
   for(const b of $('lbSeg').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.src===lbSrc));
+  if(lbSrc==='online'&&CLOUD.ready){const req=++lbReq;el.innerHTML='<li class="empty">Lädt …</li>';
+    timed(CLOUD.db.collection('scores').get(),10000).then(q=>{if(req!==lbReq)return;
+      const rows=q.docs.map(d=>({id:d.id,b:d.data()||{}})).map(r=>({id:r.id,n:clean(r.b.n)||'Drache',s:Math.max(0,Math.floor(+r.b[m]||0))})).filter(r=>r.s>0).sort((a,c)=>c.s-a.s).slice(0,10);
+      el.innerHTML=rows.length?rows.map((r,i)=>lbRow(r.n,r.s,i,r.id===CLOUD.uid)).join(''):'<li class="empty">Noch niemand online. Sei der Erste!</li>'})
+      .catch(()=>{if(req===lbReq)el.innerHTML='<li class="empty">Online-Bestenliste gerade nicht erreichbar.</li>'});return}
   if(lbSrc==='online'&&online()){const req=++lbReq;el.innerHTML='<li class="empty">Lädt …</li>';
     sb(`/rest/v1/scores?select=name,score&mode=eq.${encodeURIComponent(m)}&order=score.desc,updated_at.asc&limit=10`)
       .then(rows=>{if(req!==lbReq)return;el.innerHTML=rows&&rows.length?rows.map((r,i)=>lbRow(r.name,r.score,i,r.name===(P.name||'Drache')&&r.score===P.best[m])).join(''):'<li class="empty">Noch niemand online. Sei der Erste!</li>'})
@@ -326,9 +334,36 @@ function renderMe(){const s=P.stats;avatar($('meAva'),curSkin(),64);
     ['clock','Spielzeit',fmtTime(s.secs)],['coin','Münzen verdient',s.earned],['gift','Boxen',s.boxes],['cards','Skins',`${P.skins.length}/${SKINS.length}`],['map','Maps',`${P.maps.length}/${MAPS.length}`],['medal','Erfolge',`${Object.keys(P.ach).length}/${ACH.length}`]]
     .map(([i,l,v])=>`<div class="tile">${ic(i)}<b>${esc(v)}</b><small>${l}</small></div>`).join('');
   $('records').innerHTML=MODES.map(m=>`<li><span class="mtile" style="width:38px;height:38px;border-radius:12px;background:linear-gradient(${m.c[0]},${m.c[1]})">${ic(m.i)}</span><span class="mt">${m.n}</span><b class="mp">${P.best[m.id]||0}</b></li>`).join('');
-  $('onlineSt').textContent=online()?'Verbunden':'Noch nicht eingerichtet';$('onlineSt').className=online()?'ok':'muted'}
+  $('onlineSt').textContent=online()?'Verbunden':'Noch nicht eingerichtet';$('onlineSt').className=online()?'ok':'muted';
+  $('saveNote').textContent=CLOUD.ready?'Dein Fortschritt wird in deinem Claude-Konto gespeichert und ist auf jedem Gerät da, wenn du dich anmeldest.':'Dein Fortschritt wird auf diesem Gerät gespeichert.'}
 function soundUI(){$('sndBtn').innerHTML=ic(P.sound?'snd1':'snd0');$('sndBtn').setAttribute('aria-label',P.sound?'Sound ausschalten':'Sound einschalten');$('sndSw').checked=P.sound}
 function setSound(on){P.sound=on;save();soundUI();if(on){SFX.unlock();SFX.click()}}
+
+// ---- Cloud-Speicher (nur auf dem Claude-Link; sonst bleibt alles im Gerät) ----
+const timed=(pr,ms)=>Promise.race([pr,new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),ms))]);
+function cloudQueue(){if(!CLOUD.ready)return;CLOUD.dirty=true;clearTimeout(CLOUD.t);CLOUD.t=setTimeout(cloudFlush,1200)}
+function scoreBody(){const b={n:P.name||'Drache'};for(const m of MODES)b[m.id]=Math.max(0,Math.floor(+P.best[m.id]||0));return b}
+async function cloudFlush(){if(!CLOUD.ready||CLOUD.busy||!CLOUD.dirty)return;CLOUD.busy=true;CLOUD.dirty=false;
+  try{await CLOUD.db.doc('data/users/'+CLOUD.uid+'/profile').set({p:JSON.stringify(P),t:Date.now()});
+    const sb=scoreBody(),k=JSON.stringify(sb);
+    if(k!==CLOUD.lastScore&&MODES.some(m=>sb[m.id]>0)){await CLOUD.db.doc('scores/'+CLOUD.uid).set({...sb,t:Date.now()});CLOUD.lastScore=k}}
+  catch(e){const c=e&&e.code;if(c==='invalid_argument'||c==='revoked'||c==='not_granted'||c==='quota_exceeded'||c==='capability_disabled'){CLOUD.ready=false;cloudUI()}else CLOUD.dirty=true}
+  CLOUD.busy=false;if(CLOUD.dirty&&CLOUD.ready)cloudQueue()}
+function cloudUI(){if(curTab==='me'&&!document.body.classList.contains('ingame'))renderMe();if(!$('lbSheet').hidden)renderLB()}
+// Spielstand aus der Cloud übernehmen: es gewinnt der Stand mit mehr Spielzeit
+function applyRemote(r){for(const k of Object.keys(P))delete P[k];Object.assign(P,normProfile(r));LS.set('hd2-profile',P);
+  G.mode=P.mode;$('name').value=P.name;$('meName').value=P.name;coinsUI();soundUI();badges();renderLobby();
+  if(!document.body.classList.contains('ingame'))showTab(curTab)}
+async function cloudInit(){const c=window.claude;if(!c||typeof c.use!=='function')return;
+  try{const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+    const uid=await user.id();if(!uid)return;CLOUD.db=db;CLOUD.uid=uid;
+    const snap=await timed(db.doc('data/users/'+uid+'/profile').get(),10000);
+    let take=false;if(snap.exists){const d=snap.data()||{};let r=null;try{r=JSON.parse(d.p)}catch(e){}
+      if(r&&typeof r==='object'&&!Array.isArray(r)){const rs=+(r.stats&&r.stats.secs)||0,ls=+P.stats.secs||0;
+        if(rs>=ls){applyRemote(r);take=true}}}
+    else if(snap.metadata&&snap.metadata.fromCache)return;// noch nichts Sicheres gelesen: nichts überschreiben
+    CLOUD.ready=true;cloudQueue();cloudUI();
+    if(take)toast('check','Spielstand geladen','Aus deinem Claude-Konto')}catch(e){}}
 
 // ---- Bedienung ----
 $('go').onclick=play;$('again').onclick=play;$('menu').onclick=toMenu;$('resume').onclick=resumeGame;
@@ -389,6 +424,6 @@ function boot(){fillIcons();ensureMissions();G.mode=P.mode;$('name').value=P.nam
   // Schrift fertig geladen: Start-Bild neu zeichnen
   document.fonts?.ready?.then(()=>{if(curTab==='play'&&!ingame())renderLobby()});
   const ds=dailyState();if(ds.ready)setTimeout(()=>{if(!document.body.classList.contains('ingame'))toast('gift','Tägliche Belohnung wartet!',`+${ds.amt} Münzen bei „Aufgaben“`)},900);
-  checkAch()}
+  checkAch();cloudInit()}
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(boot):boot();
